@@ -1,0 +1,95 @@
+package backend.academy.linktracker.scrapper.scheduler;
+
+import backend.academy.linktracker.scrapper.client.BotClient;
+import backend.academy.linktracker.scrapper.client.GithubClient;
+import backend.academy.linktracker.scrapper.client.StackoverflowClient;
+import backend.academy.linktracker.scrapper.dto.LinkUpdate;
+import backend.academy.linktracker.scrapper.model.TrackedLink;
+import backend.academy.linktracker.scrapper.repository.LinkRepository;
+import java.time.Instant;
+import java.util.List;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.stereotype.Component;
+
+@Slf4j
+@Component
+@RequiredArgsConstructor
+public class LinkUpdateScheduler {
+
+    private static final Pattern GITHUB_PATTERN =
+        Pattern.compile("https?://github\\.com/([^/]+)/([^/]+).*");
+    private static final Pattern STACKOVERFLOW_PATTERN =
+        Pattern.compile("https?://stackoverflow\\.com/questions/(\\d+).*");
+
+    private final LinkRepository linkRepository;
+    private final GithubClient githubClient;
+    private final StackoverflowClient stackoverflowClient;
+    private final BotClient botClient;
+
+    @Scheduled(fixedDelayString = "${app.scheduler.interval:60000}")
+    public void checkUpdates() {
+        log.atInfo()
+            .addKeyValue("event", "scheduler_run")
+            .log("Запуск проверки обновлений ссылок");
+
+        List<TrackedLink> links = linkRepository.findAll();
+        for (TrackedLink link : links) {
+            try {
+                checkLink(link);
+            } catch (Exception e) {
+                log.atError()
+                    .addKeyValue("event", "scheduler_link_error")
+                    .addKeyValue("url", link.url())
+                    .setCause(e)
+                    .log("Ошибка при проверке ссылки");
+            }
+        }
+    }
+
+    private void checkLink(TrackedLink link) {
+        Instant lastUpdated = null;
+
+        Matcher githubMatcher = GITHUB_PATTERN.matcher(link.url());
+        Matcher soMatcher = STACKOVERFLOW_PATTERN.matcher(link.url());
+
+        if (githubMatcher.matches()) {
+            String owner = githubMatcher.group(1);
+            String repo = githubMatcher.group(2);
+            lastUpdated = githubClient.getRepositoryLastUpdated(owner, repo);
+        } else if (soMatcher.matches()) {
+            long questionId = Long.parseLong(soMatcher.group(1));
+            lastUpdated = stackoverflowClient.getQuestionLastUpdated(questionId);
+        }
+
+        Instant lastCheckedTruncated = link.lastChecked().truncatedTo(java.time.temporal.ChronoUnit.SECONDS);
+        Instant lastUpdatedTruncated = lastUpdated != null
+            ? lastUpdated.truncatedTo(java.time.temporal.ChronoUnit.SECONDS)
+            : null;
+
+        if (lastUpdatedTruncated != null && lastUpdatedTruncated.isAfter(lastCheckedTruncated)) {
+            log.atInfo()
+                .addKeyValue("event", "link_updated")
+                .addKeyValue("url", link.url())
+                .addKeyValue("lastUpdated", lastUpdated)
+                .log("Обнаружено обновление ссылки");
+
+            List<TrackedLink> sameUrlLinks = linkRepository.findAll().stream()
+                .filter(l -> l.url().equals(link.url()))
+                .toList();
+
+            List<Long> chatIds = sameUrlLinks.stream()
+                .map(TrackedLink::chatId)
+                .toList();
+
+            botClient.sendUpdate(new LinkUpdate(link.id(), link.url(),
+                "Обнаружены новые обновления", chatIds));
+
+            final Instant finalLastUpdated = lastUpdated;
+            sameUrlLinks.forEach(l -> linkRepository.updateLastChecked(l.id(), finalLastUpdated));
+        }
+    }
+}
