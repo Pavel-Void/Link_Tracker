@@ -1,11 +1,13 @@
 package backend.academy.linktracker.bot.telegram;
 
+import backend.academy.linktracker.bot.client.ScrapperClient;
 import com.pengrad.telegrambot.TelegramBot;
 import com.pengrad.telegrambot.model.Message;
 import com.pengrad.telegrambot.request.SendMessage;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
+import org.springframework.web.client.HttpClientErrorException;
 
 @Slf4j
 @Component
@@ -15,6 +17,7 @@ public class StartCommandHandler implements CommandHandler {
     private static final String COMMAND = "/start";
 
     private final TelegramBot telegramBot;
+    private final ScrapperClient scrapperClient;
 
     @Override
     public boolean supports(String command) {
@@ -25,11 +28,25 @@ public class StartCommandHandler implements CommandHandler {
     public void handle(Message message) {
         long chatId = message.chat().id();
         log.atInfo()
-                .addKeyValue("event", "command_handle")
-                .addKeyValue("type", "start")
+            .addKeyValue("event", "command_handle")
+            .addKeyValue("type", "start")
+            .addKeyValue("chatId", chatId)
+            .log("Регистрация пользователя");
+        try {
+            scrapperClient.registerChat(chatId);
+            telegramBot.execute(new SendMessage(chatId,
+                "Добро пожаловать! Я бот для отслеживания ссылок.\n"
+                    + "Используйте /help для просмотра доступных команд."));
+        } catch (HttpClientErrorException.Conflict e) {
+            telegramBot.execute(new SendMessage(chatId,
+                "Вы уже зарегистрированы. Используйте /help для просмотра доступных команд."));
+        } catch (Exception e) {
+            log.atError().addKeyValue("event", "start_error")
                 .addKeyValue("chatId", chatId)
-                .log("Handle start");
-        telegramBot.execute(
-                new SendMessage(chatId, "Добро пожаловать! Используйте /help, чтобы посмотреть доступные команды."));
+                .setCause(e)
+                .log("Ошибка при регистрации чата");
+            telegramBot.execute(new SendMessage(chatId,
+                "Произошла ошибка при регистрации. Попробуйте позже."));
+        }
     }
 }

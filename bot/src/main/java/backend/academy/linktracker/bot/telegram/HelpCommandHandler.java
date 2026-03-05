@@ -14,6 +14,16 @@ public class HelpCommandHandler implements CommandHandler {
 
     private static final String COMMAND = "/help";
 
+    private static final String HELP_TEXT = """
+            Доступные команды:
+            /start — начать работу и зарегистрироваться
+            /help — показать список команд
+            /track — добавить ссылку для отслеживания
+            /untrack <ссылка> — удалить ссылку из отслеживания
+            /list [тег] — показать список отслеживаемых ссылок (опционально фильтр по тегу)
+            /cancel — отменить текущую операцию
+            """;
+
     private final TelegramBot telegramBot;
 
     @Override
@@ -25,11 +35,10 @@ public class HelpCommandHandler implements CommandHandler {
     public void handle(Message message) {
         long chatId = message.chat().id();
         log.atInfo()
-                .addKeyValue("event", "command_handle")
-                .addKeyValue("type", "help")
-                .addKeyValue("chatId", chatId)
-                .log("Обработка справки");
-        telegramBot.execute(
-                new SendMessage(chatId, "Доступные команды:\n/start — начать работу\n/help — показать список команд"));
+            .addKeyValue("event", "command_handle")
+            .addKeyValue("type", "help")
+            .addKeyValue("chatId", chatId)
+            .log("Обработка справки");
+        telegramBot.execute(new SendMessage(chatId, HELP_TEXT));
     }
 }

@@ -1,5 +1,6 @@
 package backend.academy.linktracker.bot.telegram;
 
+import backend.academy.linktracker.bot.telegram.tracking.DialogHandler;
 import com.pengrad.telegrambot.model.Message;
 import com.pengrad.telegrambot.model.Update;
 import java.util.List;
@@ -14,12 +15,18 @@ public class CommandDispatcher {
 
     private final List<CommandHandler> handlers;
     private final UnknownCommandHandler unknownHandler;
+    private final DialogHandler dialogHandler;
 
     public void dispatch(Update update) {
         Message message = update.message();
         if (message == null || message.text() == null) {
             return;
         }
+
+        if (dialogHandler.handle(message)){
+            return;
+        }
+
         String command = message.text().trim().split("\\s+", 2)[0];
         log.atInfo()
                 .addKeyValue("event", "command_received")

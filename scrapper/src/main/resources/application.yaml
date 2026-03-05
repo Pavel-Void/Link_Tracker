@@ -4,6 +4,8 @@ server:
 spring:
   application:
     name: scrapper
+  scheduling:
+    enabled: true
 
 app:
   stackoverflow:
@@ -11,3 +13,7 @@ app:
     access-token: ${STACKOVERFLOW_ACCESS_KEY} # Use env variable. DO NOT KEEP TOKEN HERE
   github:
     token: ${GITHUB_TOKEN} # Use env variable. DO NOT KEEP TOKEN HERE
+  bot:
+    base-url: ${APP_BOT_BASE_URL}
+  scheduler:
+    interval: 60000
