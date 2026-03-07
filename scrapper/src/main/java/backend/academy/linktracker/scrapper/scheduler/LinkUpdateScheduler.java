@@ -5,6 +5,7 @@ import backend.academy.linktracker.scrapper.client.GithubClient;
 import backend.academy.linktracker.scrapper.client.StackoverflowClient;
 import backend.academy.linktracker.scrapper.dto.LinkUpdate;
 import backend.academy.linktracker.scrapper.model.TrackedLink;
+import backend.academy.linktracker.scrapper.properties.StackoverflowProperties;
 import backend.academy.linktracker.scrapper.repository.LinkRepository;
 import java.time.Instant;
 import java.util.List;
@@ -29,6 +30,7 @@ public class LinkUpdateScheduler {
     private final GithubClient githubClient;
     private final StackoverflowClient stackoverflowClient;
     private final BotClient botClient;
+    private final StackoverflowProperties stackoverflowProperties;
 
     @Scheduled(fixedDelayString = "${app.scheduler.interval:60000}")
     public void checkUpdates() {
@@ -59,10 +61,21 @@ public class LinkUpdateScheduler {
         if (githubMatcher.matches()) {
             String owner = githubMatcher.group(1);
             String repo = githubMatcher.group(2);
-            lastUpdated = githubClient.getRepositoryLastUpdated(owner, repo);
+            GithubClient.GithubRepoResponse ghResponse = githubClient.getRepository(owner, repo);
+            lastUpdated = ghResponse != null ? ghResponse.updatedAt() : null;
         } else if (soMatcher.matches()) {
             long questionId = Long.parseLong(soMatcher.group(1));
-            lastUpdated = stackoverflowClient.getQuestionLastUpdated(questionId);
+            StackoverflowClient.StackoverflowResponse soResponse = stackoverflowClient.getQuestion(
+                questionId,
+                "stackoverflow",
+                stackoverflowProperties.getKey(),
+                stackoverflowProperties.getAccessToken()
+            );
+            lastUpdated = soResponse != null
+                && soResponse.items() != null
+                && !soResponse.items().isEmpty()
+                ? soResponse.items().getFirst().lastActivityDate()
+                : null;
         }
 
         Instant lastCheckedTruncated = link.lastChecked().truncatedTo(java.time.temporal.ChronoUnit.SECONDS);
