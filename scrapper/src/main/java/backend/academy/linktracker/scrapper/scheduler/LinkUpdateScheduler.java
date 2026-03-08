@@ -8,9 +8,12 @@ import backend.academy.linktracker.scrapper.model.TrackedLink;
 import backend.academy.linktracker.scrapper.properties.StackoverflowProperties;
 import backend.academy.linktracker.scrapper.repository.LinkRepository;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
+import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -39,9 +42,17 @@ public class LinkUpdateScheduler {
             .log("Запуск проверки обновлений ссылок");
 
         List<TrackedLink> links = linkRepository.findAll();
-        for (TrackedLink link : links) {
+
+        Map<String, TrackedLink> uniqueByUrl = links.stream()
+            .collect(Collectors.toMap(
+                TrackedLink::url,
+                l -> l,
+                (existing, replacement) -> existing
+            ));
+
+        for (TrackedLink link : uniqueByUrl.values()) {
             try {
-                checkLink(link);
+                checkLink(link, links);
             } catch (Exception e) {
                 log.atError()
                     .addKeyValue("event", "scheduler_link_error")
@@ -52,7 +63,7 @@ public class LinkUpdateScheduler {
         }
     }
 
-    private void checkLink(TrackedLink link) {
+    private void checkLink(TrackedLink link, List<TrackedLink> allLinks) {
         Instant lastUpdated = null;
 
         Matcher githubMatcher = GITHUB_PATTERN.matcher(link.url());
@@ -78,9 +89,9 @@ public class LinkUpdateScheduler {
                 : null;
         }
 
-        Instant lastCheckedTruncated = link.lastChecked().truncatedTo(java.time.temporal.ChronoUnit.SECONDS);
+        Instant lastCheckedTruncated = link.lastChecked().truncatedTo(ChronoUnit.SECONDS);
         Instant lastUpdatedTruncated = lastUpdated != null
-            ? lastUpdated.truncatedTo(java.time.temporal.ChronoUnit.SECONDS)
+            ? lastUpdated.truncatedTo(ChronoUnit.SECONDS)
             : null;
 
         if (lastUpdatedTruncated != null && lastUpdatedTruncated.isAfter(lastCheckedTruncated)) {
@@ -90,7 +101,7 @@ public class LinkUpdateScheduler {
                 .addKeyValue("lastUpdated", lastUpdated)
                 .log("Обнаружено обновление ссылки");
 
-            List<TrackedLink> sameUrlLinks = linkRepository.findAll().stream()
+            List<TrackedLink> sameUrlLinks = allLinks.stream()
                 .filter(l -> l.url().equals(link.url()))
                 .toList();
 
