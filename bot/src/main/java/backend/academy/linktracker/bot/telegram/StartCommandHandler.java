@@ -28,25 +28,26 @@ public class StartCommandHandler implements CommandHandler {
     public void handle(Message message) {
         long chatId = message.chat().id();
         log.atInfo()
-            .addKeyValue("event", "command_handle")
-            .addKeyValue("type", "start")
-            .addKeyValue("chatId", chatId)
-            .log("Регистрация пользователя");
+                .addKeyValue("event", "command_handle")
+                .addKeyValue("type", "start")
+                .addKeyValue("chatId", chatId)
+                .log("Регистрация пользователя");
         try {
             scrapperClient.registerChat(chatId);
-            telegramBot.execute(new SendMessage(chatId,
-                "Добро пожаловать! Я бот для отслеживания ссылок.\n"
-                    + "Используйте /help для просмотра доступных команд."));
+            telegramBot.execute(new SendMessage(
+                    chatId,
+                    "Добро пожаловать! Я бот для отслеживания ссылок.\n"
+                            + "Используйте /help для просмотра доступных команд."));
         } catch (HttpClientErrorException.Conflict e) {
-            telegramBot.execute(new SendMessage(chatId,
-                "Вы уже зарегистрированы. Используйте /help для просмотра доступных команд."));
+            telegramBot.execute(new SendMessage(
+                    chatId, "Вы уже зарегистрированы. Используйте /help для просмотра доступных команд."));
         } catch (Exception e) {
-            log.atError().addKeyValue("event", "start_error")
-                .addKeyValue("chatId", chatId)
-                .setCause(e)
-                .log("Ошибка при регистрации чата");
-            telegramBot.execute(new SendMessage(chatId,
-                "Произошла ошибка при регистрации. Попробуйте позже."));
+            log.atError()
+                    .addKeyValue("event", "start_error")
+                    .addKeyValue("chatId", chatId)
+                    .setCause(e)
+                    .log("Ошибка при регистрации чата");
+            telegramBot.execute(new SendMessage(chatId, "Произошла ошибка при регистрации. Попробуйте позже."));
         }
     }
 }

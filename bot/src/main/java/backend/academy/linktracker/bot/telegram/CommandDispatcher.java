@@ -23,7 +23,7 @@ public class CommandDispatcher {
             return;
         }
 
-        if (dialogHandler.handle(message)){
+        if (dialogHandler.handle(message)) {
             return;
         }
 

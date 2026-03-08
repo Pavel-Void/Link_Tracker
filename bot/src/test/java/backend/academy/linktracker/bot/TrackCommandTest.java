@@ -1,5 +1,15 @@
 package backend.academy.linktracker.bot;
 
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.atLeastOnce;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
 import backend.academy.linktracker.bot.client.ScrapperClient;
 import backend.academy.linktracker.bot.dto.AddLinkRequest;
 import backend.academy.linktracker.bot.dto.LinkResponse;
@@ -23,16 +33,6 @@ import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.client.HttpClientErrorException;
-
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyLong;
-import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.atLeastOnce;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
@@ -64,7 +64,6 @@ class TrackCommandTest {
         return message;
     }
 
-
     @Test
     @DisplayName("/track с корректной ссылкой и тегами → данные сохранены, пользователь уведомлён")
     void track_validLink_withTags_savesLinkAndNotifies() {
@@ -72,8 +71,7 @@ class TrackCommandTest {
         String url = "https://github.com/user/repo";
         List<String> tags = List.of("java", "backend");
 
-        when(scrapperClient.addLink(eq(chatId), any()))
-            .thenReturn(new LinkResponse(1L, url, tags));
+        when(scrapperClient.addLink(eq(chatId), any())).thenReturn(new LinkResponse(1L, url, tags));
 
         // Шаг 1: /track → переходим в состояние ожидания ссылки
         trackHandler.handle(mockMessage(chatId, "/track"));
@@ -97,7 +95,7 @@ class TrackCommandTest {
         ArgumentCaptor<SendMessage> msgCaptor = ArgumentCaptor.forClass(SendMessage.class);
         verify(telegramBot, atLeastOnce()).execute(msgCaptor.capture());
         boolean hasSuccessMsg = msgCaptor.getAllValues().stream()
-            .anyMatch(m -> m.getParameters().get("text").toString().contains("добавлена в отслеживание"));
+                .anyMatch(m -> m.getParameters().get("text").toString().contains("добавлена в отслеживание"));
         assertThat(hasSuccessMsg).isTrue();
     }
 
@@ -107,8 +105,7 @@ class TrackCommandTest {
         long chatId = 2L;
         String url = "https://github.com/user/repo2";
 
-        when(scrapperClient.addLink(eq(chatId), any()))
-            .thenReturn(new LinkResponse(2L, url, List.of()));
+        when(scrapperClient.addLink(eq(chatId), any())).thenReturn(new LinkResponse(2L, url, List.of()));
 
         trackHandler.handle(mockMessage(chatId, "/track"));
         dialogHandler.handle(mockMessage(chatId, url));
@@ -129,7 +126,7 @@ class TrackCommandTest {
         String invalidUrl = "tbank://github.com/user/repo";
 
         when(scrapperClient.addLink(anyLong(), any()))
-            .thenThrow(new HttpClientErrorException(HttpStatus.BAD_REQUEST, "Invalid URL"));
+                .thenThrow(new HttpClientErrorException(HttpStatus.BAD_REQUEST, "Invalid URL"));
 
         trackHandler.handle(mockMessage(chatId, "/track"));
         dialogHandler.handle(mockMessage(chatId, invalidUrl));
@@ -140,8 +137,8 @@ class TrackCommandTest {
         ArgumentCaptor<SendMessage> captor = ArgumentCaptor.forClass(SendMessage.class);
         verify(telegramBot, atLeastOnce()).execute(captor.capture());
         boolean hasErrorMsg = captor.getAllValues().stream()
-            .anyMatch(m -> m.getParameters().get("text").toString()
-                .contains("Произошла ошибка при добавлении ссылки"));
+                .anyMatch(m ->
+                        m.getParameters().get("text").toString().contains("Произошла ошибка при добавлении ссылки"));
         assertThat(hasErrorMsg).isTrue();
     }
 
@@ -153,8 +150,7 @@ class TrackCommandTest {
 
         // Scrapper возвращает 409 Conflict при попытке добавить дублирующую ссылку
         when(scrapperClient.addLink(anyLong(), any()))
-            .thenThrow(HttpClientErrorException.Conflict.create(
-                HttpStatus.CONFLICT, "Conflict", null, null, null));
+                .thenThrow(HttpClientErrorException.Conflict.create(HttpStatus.CONFLICT, "Conflict", null, null, null));
 
         trackHandler.handle(mockMessage(chatId, "/track"));
         dialogHandler.handle(mockMessage(chatId, url));
@@ -166,8 +162,7 @@ class TrackCommandTest {
         ArgumentCaptor<SendMessage> captor = ArgumentCaptor.forClass(SendMessage.class);
         verify(telegramBot, atLeastOnce()).execute(captor.capture());
         boolean hasDuplicateMsg = captor.getAllValues().stream()
-            .anyMatch(m -> m.getParameters().get("text").toString()
-                .contains("уже отслеживается"));
+                .anyMatch(m -> m.getParameters().get("text").toString().contains("уже отслеживается"));
         assertThat(hasDuplicateMsg).isTrue();
     }
 

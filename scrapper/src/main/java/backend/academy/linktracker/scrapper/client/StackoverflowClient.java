@@ -13,16 +13,14 @@ public interface StackoverflowClient {
 
     @GetExchange("/questions/{id}")
     StackoverflowResponse getQuestion(
-        @PathVariable long id,
-        @RequestParam String site,
-        @RequestParam String key,
-        @RequestParam("access_token") String accessToken
-    );
+            @PathVariable long id,
+            @RequestParam String site,
+            @RequestParam String key,
+            @RequestParam("access_token") String accessToken);
 
     record StackoverflowItem(
-        @JsonProperty("question_id") Long questionId,
-        @JsonProperty("last_activity_date") Instant lastActivityDate
-    ) {}
+            @JsonProperty("question_id") Long questionId,
+            @JsonProperty("last_activity_date") Instant lastActivityDate) {}
 
     record StackoverflowResponse(List<StackoverflowItem> items) {}
 }

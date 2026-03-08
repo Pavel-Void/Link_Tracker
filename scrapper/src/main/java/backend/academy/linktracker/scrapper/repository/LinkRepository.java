@@ -25,14 +25,12 @@ public class LinkRepository {
 
     public Optional<TrackedLink> findByChatIdAndUrl(long chatId, String url) {
         return links.values().stream()
-            .filter(l -> l.chatId() == chatId && l.url().equals(url))
-            .findFirst();
+                .filter(l -> l.chatId() == chatId && l.url().equals(url))
+                .findFirst();
     }
 
     public List<TrackedLink> findByChatId(long chatId) {
-        return links.values().stream()
-            .filter(l -> l.chatId() == chatId)
-            .toList();
+        return links.values().stream().filter(l -> l.chatId() == chatId).toList();
     }
 
     public Optional<TrackedLink> deleteByIdAndChatId(long id, long chatId) {

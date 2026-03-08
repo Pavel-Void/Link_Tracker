@@ -22,23 +22,23 @@ public class LinkService {
 
     public ListLinksResponse getLinks(long chatId) {
         List<LinkResponse> links = linkRepository.findByChatId(chatId).stream()
-            .map(l -> new LinkResponse(l.id(), l.url(), l.tags()))
-            .toList();
+                .map(l -> new LinkResponse(l.id(), l.url(), l.tags()))
+                .toList();
         return new ListLinksResponse(links, links.size());
     }
 
     public LinkResponse addLink(long chatId, AddLinkRequest request) {
-        linkRepository.findByChatIdAndUrl(chatId, request.link())
-            .ifPresent(existing -> {
-                throw new ResponseStatusException(HttpStatus.CONFLICT, "Ссылка уже отслеживается");
-            });
+        linkRepository.findByChatIdAndUrl(chatId, request.link()).ifPresent(existing -> {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Ссылка уже отслеживается");
+        });
         TrackedLink saved = linkRepository.save(chatId, request.link(), request.tags());
         return new LinkResponse(saved.id(), saved.url(), saved.tags());
     }
 
     public LinkResponse removeLink(long chatId, RemoveLinkRequest request) {
-        return linkRepository.deleteByChatIdAndUrl(chatId, request.link())
-            .map(l -> new LinkResponse(l.id(), l.url(), l.tags()))
-            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Ссылка не найдена"));
+        return linkRepository
+                .deleteByChatIdAndUrl(chatId, request.link())
+                .map(l -> new LinkResponse(l.id(), l.url(), l.tags()))
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Ссылка не найдена"));
     }
 }

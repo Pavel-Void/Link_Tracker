@@ -36,8 +36,7 @@ public class DialogHandler {
         if (text.startsWith("/") && !text.equalsIgnoreCase("/skip")) {
             stateStorage.clear(chatId);
             if (!text.equalsIgnoreCase("/cancel")) {
-                telegramBot.execute(new SendMessage(chatId,
-                    "Текущая операция отменена. Выполняется команда..."));
+                telegramBot.execute(new SendMessage(chatId, "Текущая операция отменена. Выполняется команда..."));
             }
             return false;
         }
@@ -56,8 +55,8 @@ public class DialogHandler {
         }
         stateStorage.setPendingLink(chatId, text);
         stateStorage.setState(chatId, UserState.AWAITING_TAGS);
-        telegramBot.execute(new SendMessage(chatId,
-            "Введите теги через запятую (например: работа, баг) или отправьте /skip для пропуска."));
+        telegramBot.execute(new SendMessage(
+                chatId, "Введите теги через запятую (например: работа, баг) или отправьте /skip для пропуска."));
         return true;
     }
 
@@ -66,8 +65,8 @@ public class DialogHandler {
 
         if (link == null) {
             stateStorage.clear(chatId);
-            telegramBot.execute(new SendMessage(chatId,
-                "Произошла ошибка состояния. Попробуйте начать заново с /track"));
+            telegramBot.execute(
+                    new SendMessage(chatId, "Произошла ошибка состояния. Попробуйте начать заново с /track"));
             return true;
         }
 
@@ -75,36 +74,34 @@ public class DialogHandler {
 
         if (!text.equalsIgnoreCase("/skip") && !text.isBlank()) {
             tags = Arrays.stream(text.split(","))
-                .map(String::trim)
-                .filter(t -> !t.isBlank())
-                .toList();
+                    .map(String::trim)
+                    .filter(t -> !t.isBlank())
+                    .toList();
         }
 
         log.atInfo()
-            .addKeyValue("event", "track_add_link")
-            .addKeyValue("chatId", chatId)
-            .addKeyValue("link", link)
-            .addKeyValue("tags", tags)
-            .log("Добавление ссылки");
+                .addKeyValue("event", "track_add_link")
+                .addKeyValue("chatId", chatId)
+                .addKeyValue("link", link)
+                .addKeyValue("tags", tags)
+                .log("Добавление ссылки");
 
         try {
             scrapperClient.addLink(chatId, new AddLinkRequest(link, tags));
             stateStorage.clear(chatId);
-            telegramBot.execute(new SendMessage(chatId,
-                "Ссылка добавлена в отслеживание: " + link));
+            telegramBot.execute(new SendMessage(chatId, "Ссылка добавлена в отслеживание: " + link));
         } catch (HttpClientErrorException.Conflict e) {
             stateStorage.clear(chatId);
             telegramBot.execute(new SendMessage(chatId, "Ссылка уже отслеживается."));
         } catch (Exception e) {
             log.atError()
-                .addKeyValue("event", "track_error")
-                .addKeyValue("chatId", chatId)
-                .addKeyValue("link", link)
-                .setCause(e)
-                .log("Ошибка при добавлении ссылки");
+                    .addKeyValue("event", "track_error")
+                    .addKeyValue("chatId", chatId)
+                    .addKeyValue("link", link)
+                    .setCause(e)
+                    .log("Ошибка при добавлении ссылки");
             stateStorage.clear(chatId);
-            telegramBot.execute(new SendMessage(chatId,
-                "Произошла ошибка при добавлении ссылки."));
+            telegramBot.execute(new SendMessage(chatId, "Произошла ошибка при добавлении ссылки."));
         }
         return true;
     }

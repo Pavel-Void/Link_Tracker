@@ -2,7 +2,6 @@ package backend.academy.linktracker.bot;
 
 import org.springframework.boot.SpringApplication;
 
-
 public class TestBotApplication {
 
     static void main(String[] args) {

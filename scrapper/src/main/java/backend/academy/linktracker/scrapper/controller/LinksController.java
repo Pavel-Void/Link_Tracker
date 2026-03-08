@@ -34,52 +34,49 @@ public class LinksController {
     private final ChatService chatService;
 
     @GetMapping
-    public ResponseEntity<ListLinksResponse> getLinks(
-        @RequestHeader(TG_CHAT_ID_HEADER) long chatId) {
+    public ResponseEntity<ListLinksResponse> getLinks(@RequestHeader(TG_CHAT_ID_HEADER) long chatId) {
         log.atInfo()
-            .addKeyValue(EVENT, "get_links")
-            .addKeyValue(CHAT_ID, chatId)
-            .log("Получение списка ссылок");
+                .addKeyValue(EVENT, "get_links")
+                .addKeyValue(CHAT_ID, chatId)
+                .log("Получение списка ссылок");
         return ResponseEntity.ok(linkService.getLinks(chatId));
     }
 
     @PostMapping
     public ResponseEntity<LinkResponse> addLink(
-        @RequestHeader(TG_CHAT_ID_HEADER) long chatId,
-        @RequestBody AddLinkRequest request) {
+            @RequestHeader(TG_CHAT_ID_HEADER) long chatId, @RequestBody AddLinkRequest request) {
         if (!chatService.isRegistered(chatId)) {
             log.atWarn()
-                .addKeyValue(EVENT, "add_link_chat_not_found")
-                .addKeyValue(CHAT_ID, chatId)
-                .addKeyValue(LINK, request.link())
-                .log("Попытка добавить ссылку в незарегистрированный чат");
+                    .addKeyValue(EVENT, "add_link_chat_not_found")
+                    .addKeyValue(CHAT_ID, chatId)
+                    .addKeyValue(LINK, request.link())
+                    .log("Попытка добавить ссылку в незарегистрированный чат");
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Чат не существует");
         }
         log.atInfo()
-            .addKeyValue(EVENT, "add_link")
-            .addKeyValue(CHAT_ID, chatId)
-            .addKeyValue(LINK, request.link())
-            .log("Добавление ссылки");
+                .addKeyValue(EVENT, "add_link")
+                .addKeyValue(CHAT_ID, chatId)
+                .addKeyValue(LINK, request.link())
+                .log("Добавление ссылки");
         return ResponseEntity.ok(linkService.addLink(chatId, request));
     }
 
     @DeleteMapping
     public ResponseEntity<LinkResponse> removeLink(
-        @RequestHeader(TG_CHAT_ID_HEADER) long chatId,
-        @RequestBody RemoveLinkRequest request) {
+            @RequestHeader(TG_CHAT_ID_HEADER) long chatId, @RequestBody RemoveLinkRequest request) {
         if (!chatService.isRegistered(chatId)) {
             log.atWarn()
-                .addKeyValue(EVENT, "remove_link_chat_not_found")
-                .addKeyValue(CHAT_ID, chatId)
-                .addKeyValue(LINK, request.link())
-                .log("Попытка удалить ссылку из незарегистрированного чата");
+                    .addKeyValue(EVENT, "remove_link_chat_not_found")
+                    .addKeyValue(CHAT_ID, chatId)
+                    .addKeyValue(LINK, request.link())
+                    .log("Попытка удалить ссылку из незарегистрированного чата");
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Чат не существует");
         }
         log.atInfo()
-            .addKeyValue(EVENT, "remove_link")
-            .addKeyValue(CHAT_ID, chatId)
-            .addKeyValue(LINK, request.link())
-            .log("Удаление ссылки");
+                .addKeyValue(EVENT, "remove_link")
+                .addKeyValue(CHAT_ID, chatId)
+                .addKeyValue(LINK, request.link())
+                .log("Удаление ссылки");
         return ResponseEntity.ok(linkService.removeLink(chatId, request));
     }
 }

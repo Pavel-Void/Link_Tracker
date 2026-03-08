@@ -23,23 +23,22 @@ public class BotUpdateController {
     @PostMapping
     public ResponseEntity<Void> receiveUpdate(@Valid @RequestBody LinkUpdate update) {
         log.atInfo()
-            .addKeyValue("event", "update_received")
-            .addKeyValue("url", update.url())
-            .addKeyValue("chats", update.tgChatIds())
-            .log("Получено обновление от Scrapper");
+                .addKeyValue("event", "update_received")
+                .addKeyValue("url", update.url())
+                .addKeyValue("chats", update.tgChatIds())
+                .log("Получено обновление от Scrapper");
 
-        if (update.url() == null || update.tgChatIds() == null || update.tgChatIds().isEmpty()) {
-            log.atWarn()
-                .addKeyValue("event", "update_invalid")
-                .log("Получено невалидное обновление");
+        if (update.url() == null
+                || update.tgChatIds() == null
+                || update.tgChatIds().isEmpty()) {
+            log.atWarn().addKeyValue("event", "update_invalid").log("Получено невалидное обновление");
             return ResponseEntity.badRequest().build();
         }
 
         String text = "Обновление по ссылке: " + update.url()
-            + (update.description() != null ? "\n" + update.description() : "");
+                + (update.description() != null ? "\n" + update.description() : "");
 
-        update.tgChatIds().forEach(chatId ->
-            telegramBot.execute(new SendMessage(chatId, text)));
+        update.tgChatIds().forEach(chatId -> telegramBot.execute(new SendMessage(chatId, text)));
 
         return ResponseEntity.ok().build();
     }

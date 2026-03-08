@@ -1,5 +1,8 @@
 package backend.academy.linktracker.bot;
 
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
 import backend.academy.linktracker.bot.controller.BotUpdateController;
 import com.pengrad.telegrambot.TelegramBot;
 import org.junit.jupiter.api.DisplayName;
@@ -9,9 +12,6 @@ import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
-
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(BotUpdateController.class)
 class BotUpdateControllerTest {
@@ -34,10 +34,8 @@ class BotUpdateControllerTest {
             }
             """;
 
-        mockMvc.perform(post("/updates")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(validBody))
-            .andExpect(status().isOk());
+        mockMvc.perform(post("/updates").contentType(MediaType.APPLICATION_JSON).content(validBody))
+                .andExpect(status().isOk());
     }
 
     @Test
@@ -51,10 +49,8 @@ class BotUpdateControllerTest {
             }
             """;
 
-        mockMvc.perform(post("/updates")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(body))
-            .andExpect(status().isOk());
+        mockMvc.perform(post("/updates").contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isOk());
     }
 
     @Test
@@ -67,10 +63,8 @@ class BotUpdateControllerTest {
             }
             """;
 
-        mockMvc.perform(post("/updates")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(body))
-            .andExpect(status().isBadRequest());
+        mockMvc.perform(post("/updates").contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isBadRequest());
     }
 
     @Test
@@ -83,10 +77,8 @@ class BotUpdateControllerTest {
             }
             """;
 
-        mockMvc.perform(post("/updates")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(body))
-            .andExpect(status().isBadRequest());
+        mockMvc.perform(post("/updates").contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isBadRequest());
     }
 
     @Test
@@ -100,10 +92,8 @@ class BotUpdateControllerTest {
             }
             """;
 
-        mockMvc.perform(post("/updates")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(body))
-            .andExpect(status().isBadRequest());
+        mockMvc.perform(post("/updates").contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isBadRequest());
     }
 
     @Test
@@ -116,21 +106,14 @@ class BotUpdateControllerTest {
             }
             """;
 
-        mockMvc.perform(post("/updates")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(body))
-            .andExpect(status().isBadRequest());
+        mockMvc.perform(post("/updates").contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isBadRequest());
     }
 
     @Test
     @DisplayName("Тест 2д: POST /updates с пустым телом → не 200 OK")
     void postUpdates_emptyBody_returns400() throws Exception {
-        mockMvc.perform(post("/updates")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("{}"))
-            .andExpect(status().isBadRequest());
+        mockMvc.perform(post("/updates").contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isBadRequest());
     }
 }
-
-
-

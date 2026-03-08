@@ -24,10 +24,9 @@ import org.springframework.stereotype.Component;
 @RequiredArgsConstructor
 public class LinkUpdateScheduler {
 
-    private static final Pattern GITHUB_PATTERN =
-        Pattern.compile("https?://github\\.com/([^/]+)/([^/]+).*");
+    private static final Pattern GITHUB_PATTERN = Pattern.compile("https?://github\\.com/([^/]+)/([^/]+).*");
     private static final Pattern STACKOVERFLOW_PATTERN =
-        Pattern.compile("https?://stackoverflow\\.com/questions/(\\d+).*");
+            Pattern.compile("https?://stackoverflow\\.com/questions/(\\d+).*");
 
     private final LinkRepository linkRepository;
     private final GithubClient githubClient;
@@ -37,28 +36,22 @@ public class LinkUpdateScheduler {
 
     @Scheduled(fixedDelayString = "${app.scheduler.interval:60000}")
     public void checkUpdates() {
-        log.atInfo()
-            .addKeyValue("event", "scheduler_run")
-            .log("Запуск проверки обновлений ссылок");
+        log.atInfo().addKeyValue("event", "scheduler_run").log("Запуск проверки обновлений ссылок");
 
         List<TrackedLink> links = linkRepository.findAll();
 
-        Map<String, TrackedLink> uniqueByUrl = links.stream()
-            .collect(Collectors.toMap(
-                TrackedLink::url,
-                l -> l,
-                (existing, replacement) -> existing
-            ));
+        Map<String, TrackedLink> uniqueByUrl =
+                links.stream().collect(Collectors.toMap(TrackedLink::url, l -> l, (existing, replacement) -> existing));
 
         for (TrackedLink link : uniqueByUrl.values()) {
             try {
                 checkLink(link, links);
             } catch (Exception e) {
                 log.atError()
-                    .addKeyValue("event", "scheduler_link_error")
-                    .addKeyValue("url", link.url())
-                    .setCause(e)
-                    .log("Ошибка при проверке ссылки");
+                        .addKeyValue("event", "scheduler_link_error")
+                        .addKeyValue("url", link.url())
+                        .setCause(e)
+                        .log("Ошибка при проверке ссылки");
             }
         }
     }
@@ -77,40 +70,33 @@ public class LinkUpdateScheduler {
         } else if (soMatcher.matches()) {
             long questionId = Long.parseLong(soMatcher.group(1));
             StackoverflowClient.StackoverflowResponse soResponse = stackoverflowClient.getQuestion(
-                questionId,
-                "stackoverflow",
-                stackoverflowProperties.getKey(),
-                stackoverflowProperties.getAccessToken()
-            );
+                    questionId,
+                    "stackoverflow",
+                    stackoverflowProperties.getKey(),
+                    stackoverflowProperties.getAccessToken());
             lastUpdated = soResponse != null
-                && soResponse.items() != null
-                && !soResponse.items().isEmpty()
-                ? soResponse.items().getFirst().lastActivityDate()
-                : null;
+                            && soResponse.items() != null
+                            && !soResponse.items().isEmpty()
+                    ? soResponse.items().getFirst().lastActivityDate()
+                    : null;
         }
 
         Instant lastCheckedTruncated = link.lastChecked().truncatedTo(ChronoUnit.SECONDS);
-        Instant lastUpdatedTruncated = lastUpdated != null
-            ? lastUpdated.truncatedTo(ChronoUnit.SECONDS)
-            : null;
+        Instant lastUpdatedTruncated = lastUpdated != null ? lastUpdated.truncatedTo(ChronoUnit.SECONDS) : null;
 
         if (lastUpdatedTruncated != null && lastUpdatedTruncated.isAfter(lastCheckedTruncated)) {
             log.atInfo()
-                .addKeyValue("event", "link_updated")
-                .addKeyValue("url", link.url())
-                .addKeyValue("lastUpdated", lastUpdated)
-                .log("Обнаружено обновление ссылки");
+                    .addKeyValue("event", "link_updated")
+                    .addKeyValue("url", link.url())
+                    .addKeyValue("lastUpdated", lastUpdated)
+                    .log("Обнаружено обновление ссылки");
 
-            List<TrackedLink> sameUrlLinks = allLinks.stream()
-                .filter(l -> l.url().equals(link.url()))
-                .toList();
+            List<TrackedLink> sameUrlLinks =
+                    allLinks.stream().filter(l -> l.url().equals(link.url())).toList();
 
-            List<Long> chatIds = sameUrlLinks.stream()
-                .map(TrackedLink::chatId)
-                .toList();
+            List<Long> chatIds = sameUrlLinks.stream().map(TrackedLink::chatId).toList();
 
-            botClient.sendUpdate(new LinkUpdate(link.id(), link.url(),
-                "Обнаружены новые обновления", chatIds));
+            botClient.sendUpdate(new LinkUpdate(link.id(), link.url(), "Обнаружены новые обновления", chatIds));
 
             final Instant finalLastUpdated = lastUpdated;
             sameUrlLinks.forEach(l -> linkRepository.updateLastChecked(l.id(), finalLastUpdated));

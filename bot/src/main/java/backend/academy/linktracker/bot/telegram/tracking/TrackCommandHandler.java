@@ -29,12 +29,11 @@ public class TrackCommandHandler implements CommandHandler {
     public void handle(Message message) {
         long chatId = message.chat().id();
         log.atInfo()
-            .addKeyValue("event", "command_handle")
-            .addKeyValue("type", "track")
-            .addKeyValue("chatId", chatId)
-            .log("Начало отслеживания ссылки");
+                .addKeyValue("event", "command_handle")
+                .addKeyValue("type", "track")
+                .addKeyValue("chatId", chatId)
+                .log("Начало отслеживания ссылки");
         stateStorage.setState(chatId, UserState.AWAITING_LINK);
-        telegramBot.execute(new SendMessage(chatId,
-            "Введите ссылку для отслеживания.\nДля отмены введите /cancel"));
+        telegramBot.execute(new SendMessage(chatId, "Введите ссылку для отслеживания.\nДля отмены введите /cancel"));
     }
 }

@@ -33,24 +33,23 @@ public class TelegramBotRunner {
 
     private void setMyCommands() {
         BaseResponse response = telegramBot.execute(new SetMyCommands(
-            new BotCommand("/start", "Начало работы"),
-            new BotCommand("/help", "Список команд"),
-            new BotCommand("/track", "Добавить ссылку для отслеживания"),
-            new BotCommand("/untrack", "Удалить ссылку из отслеживания"),
-            new BotCommand("/list", "Список отслеживаемых ссылок"),
-            new BotCommand("/cancel", "Отменить текущую операцию")
-        ));
+                new BotCommand("/start", "Начало работы"),
+                new BotCommand("/help", "Список команд"),
+                new BotCommand("/track", "Добавить ссылку для отслеживания"),
+                new BotCommand("/untrack", "Удалить ссылку из отслеживания"),
+                new BotCommand("/list", "Список отслеживаемых ссылок"),
+                new BotCommand("/cancel", "Отменить текущую операцию")));
         if (!response.isOk()) {
             log.atWarn()
-                .addKeyValue("event", "set_my_commands")
-                .addKeyValue("statusCode", response.errorCode())
-                .addKeyValue("description", response.description())
-                .log("Не удалось задать команды");
+                    .addKeyValue("event", "set_my_commands")
+                    .addKeyValue("statusCode", response.errorCode())
+                    .addKeyValue("description", response.description())
+                    .log("Не удалось задать команды");
         } else {
             log.atInfo()
-                .addKeyValue("event", "set_my_commands")
-                .addKeyValue("status", "ok")
-                .log("Набор команд установлен");
+                    .addKeyValue("event", "set_my_commands")
+                    .addKeyValue("status", "ok")
+                    .log("Набор команд установлен");
         }
     }
 }

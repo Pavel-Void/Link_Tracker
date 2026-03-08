@@ -28,10 +28,10 @@ public class CancelCommandHandler implements CommandHandler {
     public void handle(Message message) {
         long chatId = message.chat().id();
         log.atInfo()
-            .addKeyValue("event", "command_handle")
-            .addKeyValue("type", "cancel")
-            .addKeyValue("chatId", chatId)
-            .log("Отмена текущей операции");
+                .addKeyValue("event", "command_handle")
+                .addKeyValue("type", "cancel")
+                .addKeyValue("chatId", chatId)
+                .log("Отмена текущей операции");
         stateStorage.clear(chatId);
         telegramBot.execute(new SendMessage(chatId, "Операция отменена."));
     }

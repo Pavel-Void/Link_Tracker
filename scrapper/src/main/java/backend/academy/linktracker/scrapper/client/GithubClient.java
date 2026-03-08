@@ -10,12 +10,10 @@ public interface GithubClient {
 
     @GetExchange("/repos/{owner}/{repo}")
     GithubRepoResponse getRepository(
-        @org.springframework.web.bind.annotation.PathVariable String owner,
-        @org.springframework.web.bind.annotation.PathVariable String repo
-    );
+            @org.springframework.web.bind.annotation.PathVariable String owner,
+            @org.springframework.web.bind.annotation.PathVariable String repo);
 
     record GithubRepoResponse(
-        @JsonProperty("updated_at") Instant updatedAt,
-        @JsonProperty("pushed_at") Instant pushedAt
-    ) {}
+            @JsonProperty("updated_at") Instant updatedAt,
+            @JsonProperty("pushed_at") Instant pushedAt) {}
 }

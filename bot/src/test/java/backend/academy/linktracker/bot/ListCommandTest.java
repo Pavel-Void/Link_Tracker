@@ -1,5 +1,10 @@
 package backend.academy.linktracker.bot;
 
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
 import backend.academy.linktracker.bot.client.ScrapperClient;
 import backend.academy.linktracker.bot.dto.LinkResponse;
 import backend.academy.linktracker.bot.dto.ListLinksResponse;
@@ -8,6 +13,7 @@ import com.pengrad.telegrambot.TelegramBot;
 import com.pengrad.telegrambot.model.Chat;
 import com.pengrad.telegrambot.model.Message;
 import com.pengrad.telegrambot.request.SendMessage;
+import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -15,13 +21,6 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-
-import java.util.List;
-
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
 class ListCommandTest {
@@ -52,11 +51,12 @@ class ListCommandTest {
     @DisplayName("/list — есть активные подписки → бот присылает список")
     void list_hasLinks_returnsFormattedList() {
         long chatId = 10L;
-        when(scrapperClient.getLinks(chatId)).thenReturn(new ListLinksResponse(
-            List.of(
-                new LinkResponse(1L, "https://github.com/user/repo", List.of("java")),
-                new LinkResponse(2L, "https://stackoverflow.com/questions/12345", List.of())
-            ), 2));
+        when(scrapperClient.getLinks(chatId))
+                .thenReturn(new ListLinksResponse(
+                        List.of(
+                                new LinkResponse(1L, "https://github.com/user/repo", List.of("java")),
+                                new LinkResponse(2L, "https://stackoverflow.com/questions/12345", List.of())),
+                        2));
 
         listHandler.handle(mockMessage(chatId, "/list"));
 
@@ -65,9 +65,9 @@ class ListCommandTest {
         String text = captor.getValue().getParameters().get("text").toString();
 
         assertThat(text)
-            .contains("https://github.com/user/repo")
-            .contains("https://stackoverflow.com/questions/12345")
-            .contains("[java]");
+                .contains("https://github.com/user/repo")
+                .contains("https://stackoverflow.com/questions/12345")
+                .contains("[java]");
     }
 
     @Test
@@ -104,12 +104,13 @@ class ListCommandTest {
     @DisplayName("/list <tag> — есть подписки с нужным тегом → бот присылает отфильтрованный список")
     void list_withTagFilter_returnsOnlyMatchingLinks() {
         long chatId = 13L;
-        when(scrapperClient.getLinks(chatId)).thenReturn(new ListLinksResponse(
-            List.of(
-                new LinkResponse(1L, "https://github.com/user/repo", List.of("java")),
-                new LinkResponse(2L, "https://github.com/user/repo2", List.of("python")),
-                new LinkResponse(3L, "https://github.com/user/repo3", List.of("java", "spring"))
-            ), 3));
+        when(scrapperClient.getLinks(chatId))
+                .thenReturn(new ListLinksResponse(
+                        List.of(
+                                new LinkResponse(1L, "https://github.com/user/repo", List.of("java")),
+                                new LinkResponse(2L, "https://github.com/user/repo2", List.of("python")),
+                                new LinkResponse(3L, "https://github.com/user/repo3", List.of("java", "spring"))),
+                        3));
 
         listHandler.handle(mockMessage(chatId, "/list java"));
 
@@ -118,19 +119,18 @@ class ListCommandTest {
         String text = captor.getValue().getParameters().get("text").toString();
 
         assertThat(text)
-            .contains("https://github.com/user/repo")
-            .contains("https://github.com/user/repo3")
-            .doesNotContain("https://github.com/user/repo2");
+                .contains("https://github.com/user/repo")
+                .contains("https://github.com/user/repo3")
+                .doesNotContain("https://github.com/user/repo2");
     }
 
     @Test
     @DisplayName("/list <tag> — нет ссылок с данным тегом → бот сообщает об отсутствии")
     void list_withTagFilter_noMatchingLinks_notifiesUser() {
         long chatId = 14L;
-        when(scrapperClient.getLinks(chatId)).thenReturn(new ListLinksResponse(
-            List.of(
-                new LinkResponse(1L, "https://github.com/user/repo", List.of("java"))
-            ), 1));
+        when(scrapperClient.getLinks(chatId))
+                .thenReturn(new ListLinksResponse(
+                        List.of(new LinkResponse(1L, "https://github.com/user/repo", List.of("java"))), 1));
 
         listHandler.handle(mockMessage(chatId, "/list python"));
 
@@ -138,17 +138,14 @@ class ListCommandTest {
         verify(telegramBot).execute(captor.capture());
         String text = captor.getValue().getParameters().get("text").toString();
 
-        assertThat(text)
-            .contains("python")
-            .doesNotContain("https://github.com/user/repo");
+        assertThat(text).contains("python").doesNotContain("https://github.com/user/repo");
     }
 
     @Test
     @DisplayName("/list — Scrapper бросает исключение → бот сообщает об ошибке")
     void list_scrapperThrowsException_notifiesUser() {
         long chatId = 15L;
-        when(scrapperClient.getLinks(chatId))
-            .thenThrow(new RuntimeException("Scrapper unavailable"));
+        when(scrapperClient.getLinks(chatId)).thenThrow(new RuntimeException("Scrapper unavailable"));
 
         listHandler.handle(mockMessage(chatId, "/list"));
 
@@ -159,8 +156,3 @@ class ListCommandTest {
         assertThat(text).contains("ошибка");
     }
 }
-
-
-
-
-

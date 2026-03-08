@@ -35,17 +35,16 @@ public class ListCommandHandler implements CommandHandler {
         String filterTag = parts.length >= 2 ? parts[1].trim() : null;
 
         log.atInfo()
-            .addKeyValue("event", "command_handle")
-            .addKeyValue("type", "list")
-            .addKeyValue("chatId", chatId)
-            .addKeyValue("filterTag", filterTag)
-            .log("Запрос списка ссылок");
+                .addKeyValue("event", "command_handle")
+                .addKeyValue("type", "list")
+                .addKeyValue("chatId", chatId)
+                .addKeyValue("filterTag", filterTag)
+                .log("Запрос списка ссылок");
 
         try {
             ListLinksResponse response = scrapperClient.getLinks(chatId);
             if (response == null || response.links() == null || response.links().isEmpty()) {
-                telegramBot.execute(new SendMessage(chatId,
-                    "У вас нет отслеживаемых ссылок."));
+                telegramBot.execute(new SendMessage(chatId, "У вас нет отслеживаемых ссылок."));
                 return;
             }
 
@@ -53,13 +52,12 @@ public class ListCommandHandler implements CommandHandler {
             if (filterTag != null) {
                 final String tag = filterTag;
                 links = links.stream()
-                    .filter(l -> l.tags() != null && l.tags().contains(tag))
-                    .toList();
+                        .filter(l -> l.tags() != null && l.tags().contains(tag))
+                        .toList();
             }
 
             if (links.isEmpty()) {
-                telegramBot.execute(new SendMessage(chatId,
-                    "Нет ссылок с тегом: " + filterTag));
+                telegramBot.execute(new SendMessage(chatId, "Нет ссылок с тегом: " + filterTag));
                 return;
             }
 
@@ -74,12 +72,11 @@ public class ListCommandHandler implements CommandHandler {
             telegramBot.execute(new SendMessage(chatId, sb.toString()));
         } catch (Exception e) {
             log.atError()
-                .addKeyValue("event", "list_error")
-                .addKeyValue("chatId", chatId)
-                .setCause(e)
-                .log("Ошибка при получении списка ссылок");
-            telegramBot.execute(new SendMessage(chatId,
-                "Произошла ошибка при получении списка ссылок."));
+                    .addKeyValue("event", "list_error")
+                    .addKeyValue("chatId", chatId)
+                    .setCause(e)
+                    .log("Ошибка при получении списка ссылок");
+            telegramBot.execute(new SendMessage(chatId, "Произошла ошибка при получении списка ссылок."));
         }
     }
 }

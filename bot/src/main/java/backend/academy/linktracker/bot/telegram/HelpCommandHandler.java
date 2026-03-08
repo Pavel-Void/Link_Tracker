@@ -35,10 +35,10 @@ public class HelpCommandHandler implements CommandHandler {
     public void handle(Message message) {
         long chatId = message.chat().id();
         log.atInfo()
-            .addKeyValue("event", "command_handle")
-            .addKeyValue("type", "help")
-            .addKeyValue("chatId", chatId)
-            .log("Обработка справки");
+                .addKeyValue("event", "command_handle")
+                .addKeyValue("type", "help")
+                .addKeyValue("chatId", chatId)
+                .log("Обработка справки");
         telegramBot.execute(new SendMessage(chatId, HELP_TEXT));
     }
 }

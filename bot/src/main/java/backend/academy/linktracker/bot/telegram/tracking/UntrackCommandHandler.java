@@ -33,34 +33,30 @@ public class UntrackCommandHandler implements CommandHandler {
         String[] parts = text.split("\\s+", 2);
 
         log.atInfo()
-            .addKeyValue("event", "command_handle")
-            .addKeyValue("type", "untrack")
-            .addKeyValue("chatId", chatId)
-            .log("Удаление ссылки из отслеживания");
+                .addKeyValue("event", "command_handle")
+                .addKeyValue("type", "untrack")
+                .addKeyValue("chatId", chatId)
+                .log("Удаление ссылки из отслеживания");
 
         if (parts.length < 2 || parts[1].isBlank()) {
-            telegramBot.execute(new SendMessage(chatId,
-                "Использование: /untrack <ссылка>"));
+            telegramBot.execute(new SendMessage(chatId, "Использование: /untrack <ссылка>"));
             return;
         }
 
         String link = parts[1].trim();
         try {
             scrapperClient.removeLink(chatId, new RemoveLinkRequest(link));
-            telegramBot.execute(new SendMessage(chatId,
-                "Ссылка удалена из отслеживания: " + link));
+            telegramBot.execute(new SendMessage(chatId, "Ссылка удалена из отслеживания: " + link));
         } catch (HttpClientErrorException.NotFound e) {
-            telegramBot.execute(new SendMessage(chatId,
-                "Ссылка не найдена: " + link));
+            telegramBot.execute(new SendMessage(chatId, "Ссылка не найдена: " + link));
         } catch (Exception e) {
             log.atError()
-                .addKeyValue("event", "untrack_error")
-                .addKeyValue("chatId", chatId)
-                .addKeyValue("link", link)
-                .setCause(e)
-                .log("Ошибка при удалении ссылки");
-            telegramBot.execute(new SendMessage(chatId,
-                "Произошла ошибка при удалении ссылки."));
+                    .addKeyValue("event", "untrack_error")
+                    .addKeyValue("chatId", chatId)
+                    .addKeyValue("link", link)
+                    .setCause(e)
+                    .log("Ошибка при удалении ссылки");
+            telegramBot.execute(new SendMessage(chatId, "Произошла ошибка при удалении ссылки."));
         }
     }
 }

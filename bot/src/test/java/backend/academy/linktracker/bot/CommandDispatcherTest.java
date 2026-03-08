@@ -1,5 +1,9 @@
 package backend.academy.linktracker.bot;
 
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
 import backend.academy.linktracker.bot.telegram.CommandDispatcher;
 import backend.academy.linktracker.bot.telegram.CommandHandler;
 import backend.academy.linktracker.bot.telegram.UnknownCommandHandler;
@@ -10,10 +14,6 @@ import com.pengrad.telegrambot.model.Update;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
-
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
 
 class CommandDispatcherTest {
 
