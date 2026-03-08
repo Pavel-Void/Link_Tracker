@@ -5,6 +5,7 @@ import backend.academy.linktracker.scrapper.client.GithubClient;
 import backend.academy.linktracker.scrapper.client.StackoverflowClient;
 import backend.academy.linktracker.scrapper.properties.BotClientProperties;
 import backend.academy.linktracker.scrapper.properties.GithubProperties;
+import backend.academy.linktracker.scrapper.properties.StackoverflowProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.web.client.RestClient;
@@ -17,7 +18,7 @@ public class HttpClientConfiguration {
     @Bean
     public GithubClient githubClient(GithubProperties properties) {
         RestClient restClient = RestClient.builder()
-            .baseUrl("https://api.github.com")
+            .baseUrl(properties.getBaseUrl())
             .defaultHeader("Authorization", "Bearer " + properties.getToken())
             .defaultHeader("Accept", "application/vnd.github+json")
             .defaultHeader("X-GitHub-Api-Version", "2022-11-28")
@@ -29,9 +30,9 @@ public class HttpClientConfiguration {
     }
 
     @Bean
-    public StackoverflowClient stackoverflowClient() {
+    public StackoverflowClient stackoverflowClient(StackoverflowProperties properties) {
         RestClient restClient = RestClient.builder()
-            .baseUrl("https://api.stackexchange.com/2.3")
+            .baseUrl(properties.getBaseUrl())
             .build();
         return HttpServiceProxyFactory
             .builderFor(RestClientAdapter.create(restClient))

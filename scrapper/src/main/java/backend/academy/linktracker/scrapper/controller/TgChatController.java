@@ -3,12 +3,14 @@ package backend.academy.linktracker.scrapper.controller;
 import backend.academy.linktracker.scrapper.service.ChatService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.server.ResponseStatusException;
 
 @Slf4j
 @RestController
@@ -16,13 +18,23 @@ import org.springframework.web.bind.annotation.RestController;
 @RequiredArgsConstructor
 public class TgChatController {
 
+    private static final String EVENT = "event";
+    private static final String CHAT_ID = "chatId";
+
     private final ChatService chatService;
 
     @PostMapping("/{id}")
     public ResponseEntity<Void> registerChat(@PathVariable long id) {
+        if (chatService.isRegistered(id)) {
+            log.atWarn()
+                .addKeyValue(EVENT, "register_chat_conflict")
+                .addKeyValue(CHAT_ID, id)
+                .log("Чат уже зарегистрирован");
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Чат уже зарегистрирован");
+        }
         log.atInfo()
-            .addKeyValue("event", "register_chat")
-            .addKeyValue("chatId", id)
+            .addKeyValue(EVENT, "register_chat")
+            .addKeyValue(CHAT_ID, id)
             .log("Регистрация чата");
         chatService.register(id);
         return ResponseEntity.ok().build();
@@ -30,9 +42,16 @@ public class TgChatController {
 
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> deleteChat(@PathVariable long id) {
+        if (!chatService.isRegistered(id)) {
+            log.atWarn()
+                .addKeyValue(EVENT, "delete_chat_not_found")
+                .addKeyValue(CHAT_ID, id)
+                .log("Чат не найден при удалении");
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Чат не существует");
+        }
         log.atInfo()
-            .addKeyValue("event", "delete_chat")
-            .addKeyValue("chatId", id)
+            .addKeyValue(EVENT, "delete_chat")
+            .addKeyValue(CHAT_ID, id)
             .log("Удаление чата");
         chatService.delete(id);
         return ResponseEntity.ok().build();

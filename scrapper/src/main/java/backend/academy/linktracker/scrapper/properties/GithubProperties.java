@@ -18,4 +18,6 @@ public class GithubProperties {
 
     @NotEmpty
     private String token;
+
+    private String baseUrl = "https://api.github.com";
 }

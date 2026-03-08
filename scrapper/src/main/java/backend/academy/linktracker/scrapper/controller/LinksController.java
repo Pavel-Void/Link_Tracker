@@ -4,9 +4,11 @@ import backend.academy.linktracker.scrapper.dto.AddLinkRequest;
 import backend.academy.linktracker.scrapper.dto.LinkResponse;
 import backend.academy.linktracker.scrapper.dto.ListLinksResponse;
 import backend.academy.linktracker.scrapper.dto.RemoveLinkRequest;
+import backend.academy.linktracker.scrapper.service.ChatService;
 import backend.academy.linktracker.scrapper.service.LinkService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -15,6 +17,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.server.ResponseStatusException;
 
 @Slf4j
 @RestController
@@ -23,15 +26,19 @@ import org.springframework.web.bind.annotation.RestController;
 public class LinksController {
 
     private static final String TG_CHAT_ID_HEADER = "Tg-Chat-Id";
+    private static final String EVENT = "event";
+    private static final String CHAT_ID = "chatId";
+    private static final String LINK = "link";
 
     private final LinkService linkService;
+    private final ChatService chatService;
 
     @GetMapping
     public ResponseEntity<ListLinksResponse> getLinks(
         @RequestHeader(TG_CHAT_ID_HEADER) long chatId) {
         log.atInfo()
-            .addKeyValue("event", "get_links")
-            .addKeyValue("chatId", chatId)
+            .addKeyValue(EVENT, "get_links")
+            .addKeyValue(CHAT_ID, chatId)
             .log("Получение списка ссылок");
         return ResponseEntity.ok(linkService.getLinks(chatId));
     }
@@ -40,10 +47,18 @@ public class LinksController {
     public ResponseEntity<LinkResponse> addLink(
         @RequestHeader(TG_CHAT_ID_HEADER) long chatId,
         @RequestBody AddLinkRequest request) {
+        if (!chatService.isRegistered(chatId)) {
+            log.atWarn()
+                .addKeyValue(EVENT, "add_link_chat_not_found")
+                .addKeyValue(CHAT_ID, chatId)
+                .addKeyValue(LINK, request.link())
+                .log("Попытка добавить ссылку в незарегистрированный чат");
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Чат не существует");
+        }
         log.atInfo()
-            .addKeyValue("event", "add_link")
-            .addKeyValue("chatId", chatId)
-            .addKeyValue("link", request.link())
+            .addKeyValue(EVENT, "add_link")
+            .addKeyValue(CHAT_ID, chatId)
+            .addKeyValue(LINK, request.link())
             .log("Добавление ссылки");
         return ResponseEntity.ok(linkService.addLink(chatId, request));
     }
@@ -52,10 +67,18 @@ public class LinksController {
     public ResponseEntity<LinkResponse> removeLink(
         @RequestHeader(TG_CHAT_ID_HEADER) long chatId,
         @RequestBody RemoveLinkRequest request) {
+        if (!chatService.isRegistered(chatId)) {
+            log.atWarn()
+                .addKeyValue(EVENT, "remove_link_chat_not_found")
+                .addKeyValue(CHAT_ID, chatId)
+                .addKeyValue(LINK, request.link())
+                .log("Попытка удалить ссылку из незарегистрированного чата");
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Чат не существует");
+        }
         log.atInfo()
-            .addKeyValue("event", "remove_link")
-            .addKeyValue("chatId", chatId)
-            .addKeyValue("link", request.link())
+            .addKeyValue(EVENT, "remove_link")
+            .addKeyValue(CHAT_ID, chatId)
+            .addKeyValue(LINK, request.link())
             .log("Удаление ссылки");
         return ResponseEntity.ok(linkService.removeLink(chatId, request));
     }
