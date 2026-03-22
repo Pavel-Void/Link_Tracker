@@ -1,5 +1,7 @@
 package backend.academy.linktracker.bot.telegram;
 
+import static backend.academy.linktracker.bot.telegram.TelegramCommand.HELP;
+
 import com.pengrad.telegrambot.TelegramBot;
 import com.pengrad.telegrambot.model.Message;
 import com.pengrad.telegrambot.request.SendMessage;
@@ -12,23 +14,21 @@ import org.springframework.stereotype.Component;
 @RequiredArgsConstructor
 public class HelpCommandHandler implements CommandHandler {
 
-    private static final String COMMAND = "/help";
-
-    private static final String HELP_TEXT = """
-            Доступные команды:
-            /start — начать работу и зарегистрироваться
-            /help — показать список команд
-            /track — добавить ссылку для отслеживания
-            /untrack <ссылка> — удалить ссылку из отслеживания
-            /list [тег] — показать список отслеживаемых ссылок (опционально фильтр по тегу)
-            /cancel — отменить текущую операцию
-            """;
-
     private final TelegramBot telegramBot;
+
+    private static final String HELP_TEXT = buildHelpText();
+
+    private static String buildHelpText() {
+        StringBuilder sb = new StringBuilder("Доступные команды:\n");
+        for (TelegramCommand c : TelegramCommand.values()) {
+            sb.append(c.command()).append(" — ").append(c.description()).append('\n');
+        }
+        return sb.toString();
+    }
 
     @Override
     public boolean supports(String command) {
-        return COMMAND.equalsIgnoreCase(command);
+        return HELP.command().equalsIgnoreCase(command);
     }
 
     @Override

@@ -1,5 +1,7 @@
 package backend.academy.linktracker.bot.telegram;
 
+import static backend.academy.linktracker.bot.telegram.TelegramCommand.START;
+
 import backend.academy.linktracker.bot.client.ScrapperClient;
 import com.pengrad.telegrambot.TelegramBot;
 import com.pengrad.telegrambot.model.Message;
@@ -14,14 +16,12 @@ import org.springframework.web.client.HttpClientErrorException;
 @RequiredArgsConstructor
 public class StartCommandHandler implements CommandHandler {
 
-    private static final String COMMAND = "/start";
-
     private final TelegramBot telegramBot;
     private final ScrapperClient scrapperClient;
 
     @Override
     public boolean supports(String command) {
-        return COMMAND.equalsIgnoreCase(command);
+        return START.command().equalsIgnoreCase(command);
     }
 
     @Override

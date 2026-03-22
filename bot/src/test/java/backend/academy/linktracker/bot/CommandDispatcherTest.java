@@ -34,8 +34,8 @@ class CommandDispatcherTest {
         dispatcher.dispatch(update);
 
         verify(start).handle(update.message());
-        verify(help, never()).handle(Mockito.any());
-        verify(unknown, never()).handle(Mockito.any());
+        verify(help, never()).handle(Mockito.any(Message.class));
+        verify(unknown, never()).handle(Mockito.any(Message.class));
     }
 
     @Test
@@ -55,8 +55,8 @@ class CommandDispatcherTest {
         dispatcher.dispatch(update);
 
         verify(help).handle(update.message());
-        verify(start, never()).handle(Mockito.any());
-        verify(unknown, never()).handle(Mockito.any());
+        verify(start, never()).handle(Mockito.any(Message.class));
+        verify(unknown, never()).handle(Mockito.any(Message.class));
     }
 
     @Test
@@ -76,8 +76,8 @@ class CommandDispatcherTest {
         dispatcher.dispatch(update);
 
         verify(unknown).handle(update.message());
-        verify(start, never()).handle(Mockito.any());
-        verify(help, never()).handle(Mockito.any());
+        verify(start, never()).handle(Mockito.any(Message.class));
+        verify(help, never()).handle(Mockito.any(Message.class));
     }
 
     @Test
@@ -93,9 +93,9 @@ class CommandDispatcherTest {
 
         dispatcher.dispatch(noMessage);
 
-        verify(start, never()).handle(Mockito.any());
-        verify(unknown, never()).handle(Mockito.any());
-        verify(dialogHandler, never()).handle(Mockito.any());
+        verify(start, never()).handle(Mockito.any(Message.class));
+        verify(unknown, never()).handle(Mockito.any(Message.class));
+        verify(dialogHandler, never()).handle(Mockito.any(Message.class));
 
         Update noText = Mockito.mock(Update.class);
         Message message = Mockito.mock(Message.class);
@@ -104,8 +104,9 @@ class CommandDispatcherTest {
 
         dispatcher.dispatch(noText);
 
-        verify(start, never()).handle(Mockito.any());
-        verify(unknown, never()).handle(Mockito.any());
+        verify(start, never()).handle(Mockito.any(Message.class));
+        verify(unknown, never()).handle(Mockito.any(Message.class));
+        verify(dialogHandler, never()).handle(Mockito.any(Message.class));
     }
 
     @Test
@@ -121,8 +122,8 @@ class CommandDispatcherTest {
         Update update = updateWithText("/start");
         dispatcher.dispatch(update);
 
-        verify(start, never()).handle(Mockito.any());
-        verify(unknown, never()).handle(Mockito.any());
+        verify(start, never()).handle(Mockito.any(Message.class));
+        verify(unknown, never()).handle(Mockito.any(Message.class));
     }
 
     private static Update updateWithText(String text) {

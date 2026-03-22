@@ -32,13 +32,9 @@ public class TelegramBotRunner {
     }
 
     private void setMyCommands() {
-        BaseResponse response = telegramBot.execute(new SetMyCommands(
-                new BotCommand("/start", "Начало работы"),
-                new BotCommand("/help", "Список команд"),
-                new BotCommand("/track", "Добавить ссылку для отслеживания"),
-                new BotCommand("/untrack", "Удалить ссылку из отслеживания"),
-                new BotCommand("/list", "Список отслеживаемых ссылок"),
-                new BotCommand("/cancel", "Отменить текущую операцию")));
+        var commands = TelegramCommand.botCommands().toArray(BotCommand[]::new);
+
+        BaseResponse response = telegramBot.execute(new SetMyCommands(commands));
         if (!response.isOk()) {
             log.atWarn()
                     .addKeyValue("event", "set_my_commands")

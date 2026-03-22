@@ -1,5 +1,7 @@
 package backend.academy.linktracker.bot.telegram.tracking;
 
+import static backend.academy.linktracker.bot.telegram.TelegramCommand.TRACK;
+
 import backend.academy.linktracker.bot.telegram.CommandHandler;
 import backend.academy.linktracker.bot.telegram.state.UserState;
 import backend.academy.linktracker.bot.telegram.state.UserStateStorage;
@@ -15,14 +17,12 @@ import org.springframework.stereotype.Component;
 @RequiredArgsConstructor
 public class TrackCommandHandler implements CommandHandler {
 
-    private static final String COMMAND = "/track";
-
     private final TelegramBot telegramBot;
     private final UserStateStorage stateStorage;
 
     @Override
     public boolean supports(String command) {
-        return COMMAND.equalsIgnoreCase(command);
+        return TRACK.command().equalsIgnoreCase(command);
     }
 
     @Override

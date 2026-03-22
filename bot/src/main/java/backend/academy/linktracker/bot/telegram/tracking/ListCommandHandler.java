@@ -1,5 +1,7 @@
 package backend.academy.linktracker.bot.telegram.tracking;
 
+import static backend.academy.linktracker.bot.telegram.TelegramCommand.LIST;
+
 import backend.academy.linktracker.bot.client.ScrapperClient;
 import backend.academy.linktracker.bot.dto.LinkResponse;
 import backend.academy.linktracker.bot.dto.ListLinksResponse;
@@ -17,14 +19,12 @@ import org.springframework.stereotype.Component;
 @RequiredArgsConstructor
 public class ListCommandHandler implements CommandHandler {
 
-    private static final String COMMAND = "/list";
-
     private final TelegramBot telegramBot;
     private final ScrapperClient scrapperClient;
 
     @Override
     public boolean supports(String command) {
-        return COMMAND.equalsIgnoreCase(command);
+        return LIST.command().equalsIgnoreCase(command);
     }
 
     @Override

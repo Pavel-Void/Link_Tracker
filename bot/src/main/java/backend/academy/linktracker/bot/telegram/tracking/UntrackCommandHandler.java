@@ -1,5 +1,7 @@
 package backend.academy.linktracker.bot.telegram.tracking;
 
+import static backend.academy.linktracker.bot.telegram.TelegramCommand.UNTRACK;
+
 import backend.academy.linktracker.bot.client.ScrapperClient;
 import backend.academy.linktracker.bot.dto.RemoveLinkRequest;
 import backend.academy.linktracker.bot.telegram.CommandHandler;
@@ -16,14 +18,12 @@ import org.springframework.web.client.HttpClientErrorException;
 @RequiredArgsConstructor
 public class UntrackCommandHandler implements CommandHandler {
 
-    private static final String COMMAND = "/untrack";
-
     private final TelegramBot telegramBot;
     private final ScrapperClient scrapperClient;
 
     @Override
     public boolean supports(String command) {
-        return COMMAND.equalsIgnoreCase(command);
+        return UNTRACK.command().equalsIgnoreCase(command);
     }
 
     @Override
