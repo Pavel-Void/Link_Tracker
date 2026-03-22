@@ -6,8 +6,20 @@ spring:
     name: scrapper
   scheduling:
     enabled: true
+  datasource:
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:link_tracker}
+    username: ${DB_USER:link_tracker}
+    password: ${DB_PASSWORD:link_tracker}
+    driver-class-name: org.postgresql.Driver
+
+  jpa:
+    hibernate:
+      ddl-auto: validate
 
 app:
+  database:
+    access-type: SQL # SQL | ORM
+
   stackoverflow:
     key: ${STACKOVERFLOW_KEY} # Use env variable. DO NOT KEEP TOKEN HERE
     access-token: ${STACKOVERFLOW_ACCESS_KEY} # Use env variable. DO NOT KEEP TOKEN HERE
