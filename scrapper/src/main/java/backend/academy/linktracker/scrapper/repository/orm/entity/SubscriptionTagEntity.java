@@ -16,5 +16,4 @@ public class SubscriptionTagEntity {
     public SubscriptionTagEntity(Long chatId, Long linkId, Long tagId) {
         this.id = new SubscriptionTagId(chatId, linkId, tagId);
     }
-
 }

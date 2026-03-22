@@ -21,7 +21,8 @@ class ApiCrudMockMvcTest extends IntegrationTestBase {
     private static final String TG_CHAT_ID = "Tg-Chat-Id";
     private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
 
-    @Autowired MockMvc mockMvc;
+    @Autowired
+    MockMvc mockMvc;
 
     @Test
     @DisplayName("Полный CRUD: register chat -> add link -> list -> remove -> delete chat")
@@ -29,45 +30,43 @@ class ApiCrudMockMvcTest extends IntegrationTestBase {
         long chatId = 123L;
 
         // register chat
-        mockMvc.perform(post("/tg-chat/{id}", chatId))
-            .andExpect(status().isOk());
+        mockMvc.perform(post("/tg-chat/{id}", chatId)).andExpect(status().isOk());
 
         // add link
         var add = new AddLinkRequest("https://github.com/user/repo", List.of("java", "backend"));
         mockMvc.perform(post("/links")
-                .header(TG_CHAT_ID, chatId)
-                .contentType(APPLICATION_JSON)
-                .content(OBJECT_MAPPER.writeValueAsString(add)))
-            .andExpect(status().isOk())
-            .andExpect(jsonPath("$.url", is("https://github.com/user/repo")))
-            .andExpect(jsonPath("$.tags", containsInAnyOrder("java", "backend")))
-            .andExpect(jsonPath("$.id", greaterThan(0)));
+                        .header(TG_CHAT_ID, chatId)
+                        .contentType(APPLICATION_JSON)
+                        .content(OBJECT_MAPPER.writeValueAsString(add)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.url", is("https://github.com/user/repo")))
+                .andExpect(jsonPath("$.tags", containsInAnyOrder("java", "backend")))
+                .andExpect(jsonPath("$.id", greaterThan(0)));
 
         // list links
         mockMvc.perform(get("/links").header(TG_CHAT_ID, chatId))
-            .andExpect(status().isOk())
-            .andExpect(jsonPath("$.size", is(1)))
-            .andExpect(jsonPath("$.links[0].url", is("https://github.com/user/repo")))
-            .andExpect(jsonPath("$.links[0].tags", containsInAnyOrder("java", "backend")));
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.size", is(1)))
+                .andExpect(jsonPath("$.links[0].url", is("https://github.com/user/repo")))
+                .andExpect(jsonPath("$.links[0].tags", containsInAnyOrder("java", "backend")));
 
         // remove link
         var rm = new RemoveLinkRequest("https://github.com/user/repo");
         mockMvc.perform(delete("/links")
-                .header(TG_CHAT_ID, chatId)
-                .contentType(APPLICATION_JSON)
-                .content(OBJECT_MAPPER.writeValueAsString(rm)))
-            .andExpect(status().isOk())
-            .andExpect(jsonPath("$.url", is("https://github.com/user/repo")));
+                        .header(TG_CHAT_ID, chatId)
+                        .contentType(APPLICATION_JSON)
+                        .content(OBJECT_MAPPER.writeValueAsString(rm)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.url", is("https://github.com/user/repo")));
 
         // list links -> empty
         mockMvc.perform(get("/links").header(TG_CHAT_ID, chatId))
-            .andExpect(status().isOk())
-            .andExpect(jsonPath("$.size", is(0)))
-            .andExpect(jsonPath("$.links", hasSize(0)));
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.size", is(0)))
+                .andExpect(jsonPath("$.links", hasSize(0)));
 
         // delete chat
-        mockMvc.perform(delete("/tg-chat/{id}", chatId))
-            .andExpect(status().isOk());
+        mockMvc.perform(delete("/tg-chat/{id}", chatId)).andExpect(status().isOk());
     }
 
     @Test
@@ -76,10 +75,10 @@ class ApiCrudMockMvcTest extends IntegrationTestBase {
         var add = new AddLinkRequest("https://github.com/user/repo", List.of("t1"));
 
         mockMvc.perform(post("/links")
-                .header(TG_CHAT_ID, 999L)
-                .contentType(APPLICATION_JSON)
-                .content(OBJECT_MAPPER.writeValueAsString(add)))
-            .andExpect(status().isNotFound());
+                        .header(TG_CHAT_ID, 999L)
+                        .contentType(APPLICATION_JSON)
+                        .content(OBJECT_MAPPER.writeValueAsString(add)))
+                .andExpect(status().isNotFound());
     }
 
     @Test
@@ -87,11 +86,9 @@ class ApiCrudMockMvcTest extends IntegrationTestBase {
     void registerTwice_returns409() throws Exception {
         long chatId = 555L;
 
-        mockMvc.perform(post("/tg-chat/{id}", chatId))
-            .andExpect(status().isOk());
+        mockMvc.perform(post("/tg-chat/{id}", chatId)).andExpect(status().isOk());
 
-        mockMvc.perform(post("/tg-chat/{id}", chatId))
-            .andExpect(status().isConflict());
+        mockMvc.perform(post("/tg-chat/{id}", chatId)).andExpect(status().isConflict());
     }
 
     @Test
@@ -99,21 +96,20 @@ class ApiCrudMockMvcTest extends IntegrationTestBase {
     void addSameLinkTwice_returns409() throws Exception {
         long chatId = 777L;
 
-        mockMvc.perform(post("/tg-chat/{id}", chatId))
-            .andExpect(status().isOk());
+        mockMvc.perform(post("/tg-chat/{id}", chatId)).andExpect(status().isOk());
 
         var add = new AddLinkRequest("https://github.com/user/repo", List.of("t1"));
 
         mockMvc.perform(post("/links")
-                .header(TG_CHAT_ID, chatId)
-                .contentType(APPLICATION_JSON)
-                .content(OBJECT_MAPPER.writeValueAsString(add)))
-            .andExpect(status().isOk());
+                        .header(TG_CHAT_ID, chatId)
+                        .contentType(APPLICATION_JSON)
+                        .content(OBJECT_MAPPER.writeValueAsString(add)))
+                .andExpect(status().isOk());
 
         mockMvc.perform(post("/links")
-                .header(TG_CHAT_ID, chatId)
-                .contentType(APPLICATION_JSON)
-                .content(OBJECT_MAPPER.writeValueAsString(add)))
-            .andExpect(status().isConflict());
+                        .header(TG_CHAT_ID, chatId)
+                        .contentType(APPLICATION_JSON)
+                        .content(OBJECT_MAPPER.writeValueAsString(add)))
+                .andExpect(status().isConflict());
     }
 }

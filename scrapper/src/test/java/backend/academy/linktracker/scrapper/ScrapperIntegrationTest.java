@@ -34,7 +34,6 @@ class ScrapperIntegrationTest extends IntegrationTestBase {
     @MockitoBean
     private backend.academy.linktracker.scrapper.client.BotClient botClient;
 
-
     @Test
     @DisplayName("3.1: Регистрация чата → добавление ссылки → получение списка содержит ссылку")
     void test31_addAndGetLink() throws Exception {

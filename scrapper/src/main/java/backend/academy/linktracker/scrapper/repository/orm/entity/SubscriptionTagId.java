@@ -1,9 +1,9 @@
 package backend.academy.linktracker.scrapper.repository.orm.entity;
 
 import jakarta.persistence.Embeddable;
-import lombok.Getter;
 import java.io.Serializable;
 import java.util.Objects;
+import lombok.Getter;
 
 @Getter
 @Embeddable
@@ -25,8 +25,8 @@ public class SubscriptionTagId implements Serializable {
         if (this == o) return true;
         if (!(o instanceof SubscriptionTagId that)) return false;
         return Objects.equals(chatId, that.chatId)
-            && Objects.equals(linkId, that.linkId)
-            && Objects.equals(tagId, that.tagId);
+                && Objects.equals(linkId, that.linkId)
+                && Objects.equals(tagId, that.tagId);
     }
 
     @Override

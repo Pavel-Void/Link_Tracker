@@ -1,9 +1,9 @@
 package backend.academy.linktracker.scrapper.repository.orm.entity;
 
 import jakarta.persistence.*;
+import java.time.Instant;
 import lombok.Getter;
 import lombok.Setter;
-import java.time.Instant;
 
 @Entity
 @Table(name = "links")
@@ -31,5 +31,4 @@ public class LinkEntity {
     public LinkEntity(String url) {
         this.url = url;
     }
-
 }

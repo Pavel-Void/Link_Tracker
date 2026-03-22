@@ -28,5 +28,4 @@ public class SubscriptionEntity {
         this.link = link;
         this.id = new SubscriptionId(chat.getId(), link.getId());
     }
-
 }

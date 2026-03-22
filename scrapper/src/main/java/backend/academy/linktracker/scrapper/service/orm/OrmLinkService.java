@@ -25,12 +25,11 @@ public class OrmLinkService implements LinkService {
     private final SubscriptionTagJpaRepository subTagRepo;
 
     public OrmLinkService(
-        ChatJpaRepository chatRepo,
-        LinkJpaRepository linkRepo,
-        SubscriptionJpaRepository subRepo,
-        TagJpaRepository tagRepo,
-        SubscriptionTagJpaRepository subTagRepo
-    ) {
+            ChatJpaRepository chatRepo,
+            LinkJpaRepository linkRepo,
+            SubscriptionJpaRepository subRepo,
+            TagJpaRepository tagRepo,
+            SubscriptionTagJpaRepository subTagRepo) {
         this.chatRepo = chatRepo;
         this.linkRepo = linkRepo;
         this.subRepo = subRepo;
@@ -42,12 +41,12 @@ public class OrmLinkService implements LinkService {
     public ListLinksResponse getLinks(long chatId) {
         var subs = subRepo.findAllByChatId(chatId);
         var links = subs.stream()
-            .map(s -> {
-                var link = s.getLink();
-                List<String> tags = subTagRepo.findTagNames(chatId, link.getId());
-                return new LinkResponse(link.getId(), link.getUrl(), tags);
-            })
-            .toList();
+                .map(s -> {
+                    var link = s.getLink();
+                    List<String> tags = subTagRepo.findTagNames(chatId, link.getId());
+                    return new LinkResponse(link.getId(), link.getUrl(), tags);
+                })
+                .toList();
         return new ListLinksResponse(links, links.size());
     }
 
@@ -55,10 +54,10 @@ public class OrmLinkService implements LinkService {
     @Transactional
     public LinkResponse addLink(long chatId, AddLinkRequest request) {
         ChatEntity chat = chatRepo.findById(chatId)
-            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Чат не существует"));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Чат не существует"));
 
-        LinkEntity link = linkRepo.findByUrl(request.link())
-            .orElseGet(() -> linkRepo.save(new LinkEntity(request.link())));
+        LinkEntity link =
+                linkRepo.findByUrl(request.link()).orElseGet(() -> linkRepo.save(new LinkEntity(request.link())));
 
         SubscriptionId subId = new SubscriptionId(chatId, link.getId());
         if (subRepo.existsById(subId)) {
@@ -69,8 +68,7 @@ public class OrmLinkService implements LinkService {
 
         if (request.tags() != null) {
             for (String tagName : request.tags()) {
-                TagEntity tag = tagRepo.findByName(tagName)
-                    .orElseGet(() -> tagRepo.save(new TagEntity(tagName)));
+                TagEntity tag = tagRepo.findByName(tagName).orElseGet(() -> tagRepo.save(new TagEntity(tagName)));
                 subTagRepo.save(new SubscriptionTagEntity(chatId, link.getId(), tag.getId()));
             }
         }
@@ -83,7 +81,7 @@ public class OrmLinkService implements LinkService {
     @Transactional
     public LinkResponse removeLink(long chatId, RemoveLinkRequest request) {
         LinkEntity link = linkRepo.findByUrl(request.link())
-            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Ссылка не найдена"));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Ссылка не найдена"));
 
         SubscriptionId id = new SubscriptionId(chatId, link.getId());
         if (!subRepo.existsById(id)) {

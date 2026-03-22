@@ -28,8 +28,8 @@ public class OrmLinkUpdateUseCase implements LinkUpdateUseCase {
         var page = linkRepo.findAll(PageRequest.of(0, limit, sort));
 
         return page.getContent().stream()
-            .map(l -> new LinkToCheck(l.getId(), l.getUrl(), l.getLastCheckedAt()))
-            .toList();
+                .map(l -> new LinkToCheck(l.getId(), l.getUrl(), l.getLastCheckedAt()))
+                .toList();
     }
 
     @Override

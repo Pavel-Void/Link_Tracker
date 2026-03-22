@@ -1,9 +1,9 @@
 package backend.academy.linktracker.scrapper.repository.orm.entity;
 
 import jakarta.persistence.Embeddable;
-import lombok.Getter;
 import java.io.Serializable;
 import java.util.Objects;
+import lombok.Getter;
 
 @Getter
 @Embeddable

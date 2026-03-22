@@ -14,22 +14,18 @@ public class SqlChatRepository {
 
     public boolean exists(long chatId) {
         Integer one = jdbc.sql("select 1 from chats where id = :id")
-            .param("id", chatId)
-            .query(Integer.class)
-            .optional()
-            .orElse(null);
+                .param("id", chatId)
+                .query(Integer.class)
+                .optional()
+                .orElse(null);
         return one != null;
     }
 
     public void insert(long chatId) throws DuplicateKeyException {
-        jdbc.sql("insert into chats(id) values (:id)")
-            .param("id", chatId)
-            .update();
+        jdbc.sql("insert into chats(id) values (:id)").param("id", chatId).update();
     }
 
     public int delete(long chatId) {
-        return jdbc.sql("delete from chats where id = :id")
-            .param("id", chatId)
-            .update();
+        return jdbc.sql("delete from chats where id = :id").param("id", chatId).update();
     }
 }

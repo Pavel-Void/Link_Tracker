@@ -15,13 +15,13 @@ public class SqlTagRepository {
 
     public long ensureTag(String name) {
         jdbc.sql("insert into tags(name) values (:n) on conflict (name) do nothing")
-            .param("n", name)
-            .update();
+                .param("n", name)
+                .update();
 
         return jdbc.sql("select id from tags where name = :n")
-            .param("n", name)
-            .query(Long.class)
-            .single();
+                .param("n", name)
+                .query(Long.class)
+                .single();
     }
 
     public void addTagToSubscription(long chatId, long linkId, long tagId) {
@@ -29,11 +29,7 @@ public class SqlTagRepository {
             insert into subscription_tags(chat_id, link_id, tag_id)
             values (:c, :l, :t)
             on conflict do nothing
-            """)
-            .param("c", chatId)
-            .param("l", linkId)
-            .param("t", tagId)
-            .update();
+            """).param("c", chatId).param("l", linkId).param("t", tagId).update();
     }
 
     public List<String> findTagsForSubscription(long chatId, long linkId) {
@@ -44,9 +40,9 @@ public class SqlTagRepository {
             where st.chat_id = :c and st.link_id = :l
             order by t.name
             """)
-            .param("c", chatId)
-            .param("l", linkId)
-            .query(String.class)
-            .list();
+                .param("c", chatId)
+                .param("l", linkId)
+                .query(String.class)
+                .list();
     }
 }

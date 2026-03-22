@@ -32,11 +32,11 @@ public class SqlLinkService implements LinkService {
     @Override
     public ListLinksResponse getLinks(long chatId) {
         var links = subRepo.findLinksByChatId(chatId).stream()
-            .map(link -> {
-                List<String> tags = tagRepo.findTagsForSubscription(chatId, link.id());
-                return new LinkResponse(link.id(), link.url(), tags);
-            })
-            .toList();
+                .map(link -> {
+                    List<String> tags = tagRepo.findTagsForSubscription(chatId, link.id());
+                    return new LinkResponse(link.id(), link.url(), tags);
+                })
+                .toList();
         return new ListLinksResponse(links, links.size());
     }
 
@@ -71,7 +71,7 @@ public class SqlLinkService implements LinkService {
         }
 
         var link = linkRepo.findByUrl(request.link())
-            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Ссылка не найдена"));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Ссылка не найдена"));
 
         return new LinkResponse(link.id(), link.url(), List.of());
     }

@@ -23,8 +23,8 @@ public class SqlLinkUpdateUseCase implements LinkUpdateUseCase {
     @Override
     public List<LinkToCheck> findLinksToCheck(int limit) {
         return linkRepo.findForCheck(limit).stream()
-            .map(l -> new LinkToCheck(l.id(), l.url(), l.lastCheckedAt()))
-            .toList();
+                .map(l -> new LinkToCheck(l.id(), l.url(), l.lastCheckedAt()))
+                .toList();
     }
 
     @Override

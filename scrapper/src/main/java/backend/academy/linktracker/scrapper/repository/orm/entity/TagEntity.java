@@ -19,5 +19,4 @@ public class TagEntity {
     public TagEntity(String name) {
         this.name = name;
     }
-
 }

@@ -223,8 +223,8 @@
                 <directory>src/test/resources</directory>
             </testResource>
             <testResource>
-                <directory>${project.basedir}/../migrations</directory>
                 <targetPath>migrations</targetPath>
+                <directory>${project.basedir}/../migrations</directory>
             </testResource>
         </testResources>
 

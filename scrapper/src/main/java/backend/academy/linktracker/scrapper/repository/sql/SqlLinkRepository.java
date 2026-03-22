@@ -37,8 +37,8 @@ public class SqlLinkRepository {
                         rs.getLong("id"),
                         rs.getString("url"),
                         Optional.ofNullable(rs.getObject("last_checked_at", OffsetDateTime.class))
-                            .map(OffsetDateTime::toInstant)
-                            .orElse(null)))
+                                .map(OffsetDateTime::toInstant)
+                                .orElse(null)))
                 .optional();
     }
 
@@ -61,8 +61,8 @@ public class SqlLinkRepository {
                         rs.getLong("id"),
                         rs.getString("url"),
                         Optional.ofNullable(rs.getObject("last_checked_at", OffsetDateTime.class))
-                            .map(OffsetDateTime::toInstant)
-                            .orElse(null)))
+                                .map(OffsetDateTime::toInstant)
+                                .orElse(null)))
                 .list();
     }
 }

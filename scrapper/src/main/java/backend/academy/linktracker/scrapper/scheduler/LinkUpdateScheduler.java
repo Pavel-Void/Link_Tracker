@@ -20,7 +20,8 @@ import org.springframework.stereotype.Component;
 public class LinkUpdateScheduler {
 
     private static final Pattern GITHUB_PATTERN = Pattern.compile("https?://github\\.com/([^/]+)/([^/]+).*");
-    private static final Pattern STACKOVERFLOW_PATTERN = Pattern.compile("https?://stackoverflow\\.com/questions/(\\d+).*");
+    private static final Pattern STACKOVERFLOW_PATTERN =
+            Pattern.compile("https?://stackoverflow\\.com/questions/(\\d+).*");
 
     private final LinkUpdateUseCase useCase;
     private final GithubClient githubClient;
@@ -38,10 +39,10 @@ public class LinkUpdateScheduler {
                 checkLink(link);
             } catch (Exception e) {
                 log.atError()
-                    .addKeyValue("event", "scheduler_link_error")
-                    .addKeyValue("url", link.url())
-                    .setCause(e)
-                    .log("Ошибка при проверке ссылки");
+                        .addKeyValue("event", "scheduler_link_error")
+                        .addKeyValue("url", link.url())
+                        .setCause(e)
+                        .log("Ошибка при проверке ссылки");
             }
         }
     }
@@ -60,14 +61,15 @@ public class LinkUpdateScheduler {
         } else if (so.matches()) {
             long questionId = Long.parseLong(so.group(1));
             StackoverflowClient.StackoverflowResponse soResponse = stackoverflowClient.getQuestion(
-                questionId,
-                "stackoverflow",
-                stackoverflowProperties.getKey(),
-                stackoverflowProperties.getAccessToken()
-            );
-            lastUpdated = soResponse != null && soResponse.items() != null && !soResponse.items().isEmpty()
-                ? soResponse.items().getFirst().lastActivityDate()
-                : null;
+                    questionId,
+                    "stackoverflow",
+                    stackoverflowProperties.getKey(),
+                    stackoverflowProperties.getAccessToken());
+            lastUpdated = soResponse != null
+                            && soResponse.items() != null
+                            && !soResponse.items().isEmpty()
+                    ? soResponse.items().getFirst().lastActivityDate()
+                    : null;
         }
 
         Instant lastChecked = link.lastCheckedAt() != null ? link.lastCheckedAt() : Instant.EPOCH;
@@ -78,12 +80,7 @@ public class LinkUpdateScheduler {
         if (lastUpdatedTruncated != null && lastUpdatedTruncated.isAfter(lastCheckedTruncated)) {
             List<Long> chatIds = useCase.findChatIdsByLinkId(link.linkId());
 
-            botClient.sendUpdate(new LinkUpdate(
-                link.linkId(),
-                link.url(),
-                "Обнаружены новые обновления",
-                chatIds
-            ));
+            botClient.sendUpdate(new LinkUpdate(link.linkId(), link.url(), "Обнаружены новые обновления", chatIds));
 
             useCase.updateLastChecked(link.linkId(), lastUpdated);
         }

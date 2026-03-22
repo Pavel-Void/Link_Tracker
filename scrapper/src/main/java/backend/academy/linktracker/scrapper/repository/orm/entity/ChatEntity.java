@@ -17,5 +17,4 @@ public class ChatEntity {
     public ChatEntity(Long id) {
         this.id = id;
     }
-
 }
