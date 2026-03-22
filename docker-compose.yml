@@ -6,6 +6,8 @@ services:
       POSTGRES_DB: link_tracker
       POSTGRES_USER: link_tracker
       POSTGRES_PASSWORD: link_tracker
+    volumes:
+      - link-tracker-postgres-data:/var/lib/postgresql/data
     ports:
       - "5432:5432"
     healthcheck:
@@ -32,3 +34,7 @@ services:
         "--changelog-file=changelog.xml",
         "update"
       ]
+
+volumes:
+  link-tracker-postgres-data:
+
