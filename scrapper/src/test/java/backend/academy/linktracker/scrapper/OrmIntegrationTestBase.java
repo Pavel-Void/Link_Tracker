@@ -13,4 +13,3 @@ public abstract class OrmIntegrationTestBase extends IntegrationTestBase {
         r.add("app.database.access-type", () -> "ORM");
     }
 }
-

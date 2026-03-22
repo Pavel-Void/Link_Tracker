@@ -113,4 +113,3 @@ class OrmApiCrudMockMvcTest extends OrmIntegrationTestBase {
                 .andExpect(status().isConflict());
     }
 }
-
