@@ -21,4 +21,6 @@ public class StackoverflowProperties {
 
     @NotEmpty
     private String accessToken;
+
+    private String baseUrl = "https://api.stackexchange.com/2.3";
 }
