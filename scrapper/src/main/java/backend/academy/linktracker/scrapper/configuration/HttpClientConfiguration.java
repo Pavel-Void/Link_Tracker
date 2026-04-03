@@ -1,5 +1,10 @@
 package backend.academy.linktracker.scrapper.configuration;
 
+import static org.springframework.http.HttpHeaders.ACCEPT;
+import static org.springframework.http.HttpHeaders.AUTHORIZATION;
+import static org.springframework.http.HttpHeaders.CONTENT_TYPE;
+import static org.springframework.http.MediaType.APPLICATION_JSON_VALUE;
+
 import backend.academy.linktracker.scrapper.client.BotClient;
 import backend.academy.linktracker.scrapper.client.GithubClient;
 import backend.academy.linktracker.scrapper.client.StackoverflowClient;
@@ -19,8 +24,8 @@ public class HttpClientConfiguration {
     public GithubClient githubClient(GithubProperties properties) {
         RestClient restClient = RestClient.builder()
                 .baseUrl(properties.getBaseUrl())
-                .defaultHeader("Authorization", "Bearer " + properties.getToken())
-                .defaultHeader("Accept", "application/vnd.github+json")
+                .defaultHeader(AUTHORIZATION, "Bearer " + properties.getToken())
+                .defaultHeader(ACCEPT, "application/vnd.github+json")
                 .defaultHeader("X-GitHub-Api-Version", "2022-11-28")
                 .build();
         return HttpServiceProxyFactory.builderFor(RestClientAdapter.create(restClient))
@@ -41,7 +46,7 @@ public class HttpClientConfiguration {
     public BotClient botClient(BotClientProperties properties) {
         RestClient restClient = RestClient.builder()
                 .baseUrl(properties.getBaseUrl())
-                .defaultHeader("Content-Type", "application/json")
+                .defaultHeader(CONTENT_TYPE, APPLICATION_JSON_VALUE)
                 .build();
         return HttpServiceProxyFactory.builderFor(RestClientAdapter.create(restClient))
                 .build()

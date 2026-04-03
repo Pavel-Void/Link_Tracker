@@ -1,17 +1,22 @@
 package backend.academy.linktracker.bot;
 
+import static org.junit.jupiter.params.provider.Arguments.arguments;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import backend.academy.linktracker.bot.controller.BotUpdateController;
 import com.pengrad.telegrambot.TelegramBot;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultMatcher;
 
 @WebMvcTest(BotUpdateController.class)
 class BotUpdateControllerTest {
@@ -22,98 +27,69 @@ class BotUpdateControllerTest {
     @MockitoBean
     private TelegramBot telegramBot;
 
-    @Test
-    @DisplayName("Тест 1: POST /updates с корректным телом → 200 OK")
-    void postUpdates_validBody_returns200() throws Exception {
-        String validBody = """
-            {
-              "id": 1,
-              "url": "https://github.com/user/repo",
-              "description": "New commit",
-              "tgChatIds": [123, 456]
-            }
-            """;
-
-        mockMvc.perform(post("/updates").contentType(MediaType.APPLICATION_JSON).content(validBody))
-                .andExpect(status().isOk());
-    }
-
-    @Test
-    @DisplayName("Тест 1а: POST /updates без description (опциональное поле) → 200 OK")
-    void postUpdates_validBodyWithoutDescription_returns200() throws Exception {
-        String body = """
-            {
-              "id": 42,
-              "url": "https://stackoverflow.com/questions/12345",
-              "tgChatIds": [789]
-            }
-            """;
-
+    @ParameterizedTest(name = "{index}: ожидаем {1}")
+    @MethodSource("postUpdatesCases")
+    @DisplayName("POST /updates: параметризованные проверки тела → статус ответа")
+    void postUpdates_body_returnsExpectedStatus(String body, ResultMatcher expectedStatus) throws Exception {
         mockMvc.perform(post("/updates").contentType(MediaType.APPLICATION_JSON).content(body))
-                .andExpect(status().isOk());
+                .andExpect(expectedStatus);
     }
 
-    @Test
-    @DisplayName("Тест 2а: POST /updates без обязательного поля id → не 200 OK")
-    void postUpdates_missingId_returns400() throws Exception {
-        String body = """
-            {
-              "url": "https://github.com/user/repo",
-              "tgChatIds": [123]
-            }
-            """;
+    static Stream<Arguments> postUpdatesCases() {
+        return Stream.of(
+                // корректное тело → 200
+                arguments("""
+                        {
+                          "id": 1,
+                          "url": "https://github.com/user/repo",
+                          "description": "New commit",
+                          "tgChatIds": [123, 456]
+                        }
+                        """, status().isOk()),
 
-        mockMvc.perform(post("/updates").contentType(MediaType.APPLICATION_JSON).content(body))
-                .andExpect(status().isBadRequest());
-    }
+                // без description (опционально) → 200
+                arguments("""
+                        {
+                          "id": 42,
+                          "url": "https://stackoverflow.com/questions/12345",
+                          "tgChatIds": [789]
+                        }
+                        """, status().isOk()),
 
-    @Test
-    @DisplayName("Тест 2б: POST /updates без обязательного поля url → не 200 OK")
-    void postUpdates_missingUrl_returns400() throws Exception {
-        String body = """
-            {
-              "id": 1,
-              "tgChatIds": [123]
-            }
-            """;
+                // без id → 400
+                arguments("""
+                        {
+                          "url": "https://github.com/user/repo",
+                          "tgChatIds": [123]
+                        }
+                        """, status().isBadRequest()),
 
-        mockMvc.perform(post("/updates").contentType(MediaType.APPLICATION_JSON).content(body))
-                .andExpect(status().isBadRequest());
-    }
+                // без url → 400
+                arguments("""
+                        {
+                          "id": 1,
+                          "tgChatIds": [123]
+                        }
+                        """, status().isBadRequest()),
 
-    @Test
-    @DisplayName("Тест 2в: POST /updates с пустым списком tgChatIds → не 200 OK")
-    void postUpdates_emptyTgChatIds_returns400() throws Exception {
-        String body = """
-            {
-              "id": 1,
-              "url": "https://github.com/user/repo",
-              "tgChatIds": []
-            }
-            """;
+                // tgChatIds пустой → 400
+                arguments("""
+                        {
+                          "id": 1,
+                          "url": "https://github.com/user/repo",
+                          "tgChatIds": []
+                        }
+                        """, status().isBadRequest()),
 
-        mockMvc.perform(post("/updates").contentType(MediaType.APPLICATION_JSON).content(body))
-                .andExpect(status().isBadRequest());
-    }
+                // без tgChatIds → 400
+                arguments("""
+                        {
+                          "id": 1,
+                          "url": "https://github.com/user/repo"
+                        }
+                        """, status().isBadRequest()),
 
-    @Test
-    @DisplayName("Тест 2г: POST /updates без tgChatIds → не 200 OK")
-    void postUpdates_missingTgChatIds_returns400() throws Exception {
-        String body = """
-            {
-              "id": 1,
-              "url": "https://github.com/user/repo"
-            }
-            """;
-
-        mockMvc.perform(post("/updates").contentType(MediaType.APPLICATION_JSON).content(body))
-                .andExpect(status().isBadRequest());
-    }
-
-    @Test
-    @DisplayName("Тест 2д: POST /updates с пустым телом → не 200 OK")
-    void postUpdates_emptyBody_returns400() throws Exception {
-        mockMvc.perform(post("/updates").contentType(MediaType.APPLICATION_JSON).content("{}"))
-                .andExpect(status().isBadRequest());
+                // пустое тело → 400
+                arguments("{}", status().isBadRequest()));
     }
 }
