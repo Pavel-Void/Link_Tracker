@@ -10,8 +10,10 @@ app:
     base-url: ${wiremock.server.baseUrl:http://localhost:8080}
   scheduler:
     interval: 999999999
+    batch-size: 100
+    parallelism: 1
+    report-chat-id: 0
 
 spring:
   scheduling:
     enabled: false
-
