@@ -1,14 +1,13 @@
 package backend.academy.linktracker.scrapper.scheduler;
 
-import backend.academy.linktracker.scrapper.client.BotClient;
-import backend.academy.linktracker.scrapper.client.GithubClient;
-import backend.academy.linktracker.scrapper.client.StackoverflowClient;
 import backend.academy.linktracker.scrapper.dto.LinkUpdate;
-import backend.academy.linktracker.scrapper.properties.StackoverflowProperties;
+import backend.academy.linktracker.scrapper.properties.SchedulerProperties;
+import backend.academy.linktracker.scrapper.sender.MessageSender;
 import java.time.Instant;
-import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
-import java.util.regex.Pattern;
+import java.util.concurrent.*;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -19,70 +18,108 @@ import org.springframework.stereotype.Component;
 @RequiredArgsConstructor
 public class LinkUpdateScheduler {
 
-    private static final Pattern GITHUB_PATTERN = Pattern.compile("https?://github\\.com/([^/]+)/([^/]+).*");
-    private static final Pattern STACKOVERFLOW_PATTERN =
-            Pattern.compile("https?://stackoverflow\\.com/questions/(\\d+).*");
-
     private final LinkUpdateUseCase useCase;
-    private final GithubClient githubClient;
-    private final StackoverflowClient stackoverflowClient;
-    private final BotClient botClient;
-    private final StackoverflowProperties stackoverflowProperties;
+    private final LinkCheckerService checkerService;
+    private final LinkEventFormatter formatter;
+    private final MessageSender messageSender;
+    private final SchedulerProperties schedulerProperties;
 
     @Scheduled(fixedDelayString = "${app.scheduler.interval:60000}")
     public void checkUpdates() {
-        int pageSize = 100;
-        List<LinkUpdateUseCase.LinkToCheck> links = useCase.findLinksToCheck(pageSize);
+        int batchSize = schedulerProperties.getBatchSize();
+        int parallelism = schedulerProperties.getParallelism();
 
-        for (var link : links) {
+        List<LinkUpdateUseCase.LinkToCheck> links = useCase.findLinksToCheck(batchSize);
+        if (links == null || links.isEmpty()) return;
+
+        List<FailedLink> failed = Collections.synchronizedList(new ArrayList<>());
+
+        if (parallelism <= 1 || links.size() <= 1) {
+            for (var link : links) {
+                processOne(link, failed);
+            }
+        } else {
+            ExecutorService pool = Executors.newFixedThreadPool(parallelism);
             try {
-                checkLink(link);
-            } catch (Exception e) {
-                log.atError()
-                        .addKeyValue("event", "scheduler_link_error")
-                        .addKeyValue("url", link.url())
-                        .setCause(e)
-                        .log("Ошибка при проверке ссылки");
+                List<Callable<Void>> tasks = splitToTasks(links, parallelism, failed);
+                pool.invokeAll(tasks);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                log.atWarn().addKeyValue("event", "scheduler_interrupted").setCause(e).log("Планировщик прерван");
+            } finally {
+                pool.shutdown();
             }
         }
+
+        sendFailureReportIfNeeded(failed);
     }
 
-    private void checkLink(LinkUpdateUseCase.LinkToCheck link) {
-        Instant lastUpdated = null;
+    private List<Callable<Void>> splitToTasks(
+        List<LinkUpdateUseCase.LinkToCheck> links,
+        int parallelism,
+        List<FailedLink> failed
+    ) {
+        int n = Math.min(parallelism, links.size());
+        int chunk = (int) Math.ceil((double) links.size() / n);
 
-        var gh = GITHUB_PATTERN.matcher(link.url());
-        var so = STACKOVERFLOW_PATTERN.matcher(link.url());
-
-        if (gh.matches()) {
-            String owner = gh.group(1);
-            String repo = gh.group(2);
-            GithubClient.GithubRepoResponse ghResponse = githubClient.getRepository(owner, repo);
-            lastUpdated = ghResponse != null ? ghResponse.updatedAt() : null;
-        } else if (so.matches()) {
-            long questionId = Long.parseLong(so.group(1));
-            StackoverflowClient.StackoverflowResponse soResponse = stackoverflowClient.getQuestion(
-                    questionId,
-                    "stackoverflow",
-                    stackoverflowProperties.getKey(),
-                    stackoverflowProperties.getAccessToken());
-            lastUpdated = soResponse != null
-                            && soResponse.items() != null
-                            && !soResponse.items().isEmpty()
-                    ? soResponse.items().getFirst().lastActivityDate()
-                    : null;
+        List<Callable<Void>> tasks = new ArrayList<>();
+        for (int i = 0; i < links.size(); i += chunk) {
+            int from = i;
+            int to = Math.min(i + chunk, links.size());
+            tasks.add(() -> {
+                for (int j = from; j < to; j++) {
+                    processOne(links.get(j), failed);
+                }
+                return null;
+            });
         }
+        return tasks;
+    }
 
-        Instant lastChecked = link.lastCheckedAt() != null ? link.lastCheckedAt() : Instant.EPOCH;
+    private void processOne(LinkUpdateUseCase.LinkToCheck link, List<FailedLink> failed) {
+        try {
+            Instant lastChecked = link.lastCheckedAt() != null ? link.lastCheckedAt() : Instant.EPOCH;
 
-        Instant lastCheckedTruncated = lastChecked.truncatedTo(ChronoUnit.SECONDS);
-        Instant lastUpdatedTruncated = lastUpdated != null ? lastUpdated.truncatedTo(ChronoUnit.SECONDS) : null;
+            List<LinkEvent> events = checkerService.check(link.url(), lastChecked);
+            if (events == null || events.isEmpty()) {
+                useCase.updateLastChecked(link.linkId(), Instant.now());
+                return;
+            }
 
-        if (lastUpdatedTruncated != null && lastUpdatedTruncated.isAfter(lastCheckedTruncated)) {
+            String description = formatter.format(events);
             List<Long> chatIds = useCase.findChatIdsByLinkId(link.linkId());
+            if (chatIds == null || chatIds.isEmpty()) {
+                useCase.updateLastChecked(link.linkId(), Instant.now());
+                return;
+            }
 
-            botClient.sendUpdate(new LinkUpdate(link.linkId(), link.url(), "Обнаружены новые обновления", chatIds));
+            messageSender.send(new LinkUpdate(link.linkId(), link.url(), description, chatIds));
+            useCase.updateLastChecked(link.linkId(), Instant.now());
 
-            useCase.updateLastChecked(link.linkId(), lastUpdated);
+        } catch (Exception e) {
+            failed.add(new FailedLink(link.linkId(), link.url(), e.getClass().getSimpleName() + ": " + e.getMessage()));
+            log.atError()
+                .addKeyValue("event", "scheduler_link_error")
+                .addKeyValue("url", link.url())
+                .setCause(e)
+                .log("Ошибка при обработке ссылки");
         }
     }
+
+    private void sendFailureReportIfNeeded(List<FailedLink> failed) {
+        long reportChatId = schedulerProperties.getReportChatId();
+        if (reportChatId <= 0) return;
+        if (failed == null || failed.isEmpty()) return;
+
+        StringBuilder sb = new StringBuilder();
+        sb.append("Scrapper: ошибки обработки ссылок: ").append(failed.size()).append("\n\n");
+        for (FailedLink f : failed) {
+            sb.append("- ").append(f.url()).append("\n")
+                .append("  ").append(f.reason()).append("\n");
+        }
+
+        messageSender.send(new LinkUpdate(-1L, "REPORT", sb.toString(), List.of(reportChatId)));
+    }
+
+    private record FailedLink(long linkId, String url, String reason) {}
 }

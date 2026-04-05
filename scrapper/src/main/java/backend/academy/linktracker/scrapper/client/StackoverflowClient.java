@@ -12,15 +12,57 @@ import org.springframework.web.service.annotation.HttpExchange;
 public interface StackoverflowClient {
 
     @GetExchange("/questions/{id}")
-    StackoverflowResponse getQuestion(
-            @PathVariable long id,
-            @RequestParam String site,
-            @RequestParam String key,
-            @RequestParam("access_token") String accessToken);
+    StackoverflowQuestionsResponse getQuestion(
+        @PathVariable long id,
+        @RequestParam String site,
+        @RequestParam String key,
+        @RequestParam("access_token") String accessToken,
+        @RequestParam String filter
+    );
 
-    record StackoverflowItem(
-            @JsonProperty("question_id") Long questionId,
-            @JsonProperty("last_activity_date") Instant lastActivityDate) {}
+    @GetExchange("/questions/{id}/answers")
+    StackoverflowAnswersResponse getAnswers(
+        @PathVariable long id,
+        @RequestParam String site,
+        @RequestParam String key,
+        @RequestParam("access_token") String accessToken,
+        @RequestParam String filter
+    );
 
-    record StackoverflowResponse(List<StackoverflowItem> items) {}
+    @GetExchange("/questions/{id}/comments")
+    StackoverflowCommentsResponse getComments(
+        @PathVariable long id,
+        @RequestParam String site,
+        @RequestParam String key,
+        @RequestParam("access_token") String accessToken,
+        @RequestParam String filter
+    );
+
+    record Owner(@JsonProperty("display_name") String displayName) {}
+
+    record QuestionItem(
+        @JsonProperty("question_id") Long questionId,
+        @JsonProperty("title") String title,
+        @JsonProperty("last_activity_date") Instant lastActivityDate
+    ) {}
+
+    record AnswerItem(
+        @JsonProperty("answer_id") Long answerId,
+        @JsonProperty("creation_date") Instant creationDate,
+        @JsonProperty("owner") Owner owner,
+        @JsonProperty("body_markdown") String bodyMarkdown,
+        @JsonProperty("body") String body
+    ) {}
+
+    record CommentItem(
+        @JsonProperty("comment_id") Long commentId,
+        @JsonProperty("creation_date") Instant creationDate,
+        @JsonProperty("owner") Owner owner,
+        @JsonProperty("body_markdown") String bodyMarkdown,
+        @JsonProperty("body") String body
+    ) {}
+
+    record StackoverflowQuestionsResponse(List<QuestionItem> items) {}
+    record StackoverflowAnswersResponse(List<AnswerItem> items) {}
+    record StackoverflowCommentsResponse(List<CommentItem> items) {}
 }
