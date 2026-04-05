@@ -18,7 +18,7 @@ import org.springframework.stereotype.Component;
 public class StackoverflowLinkHandler implements LinkHandler {
 
     private static final Pattern STACKOVERFLOW_PATTERN =
-        Pattern.compile("https?://stackoverflow\\.com/questions/(\\d+).*");
+            Pattern.compile("https?://stackoverflow\\.com/questions/(\\d+).*");
 
     private static final String SO_SITE = "stackoverflow";
     private static final String SO_QUESTION_FILTER = "default";
@@ -53,8 +53,8 @@ public class StackoverflowLinkHandler implements LinkHandler {
 
         var qResp = stackoverflowClient.getQuestion(questionId, SO_SITE, key, token, SO_QUESTION_FILTER);
         String title = (qResp != null && qResp.items() != null && !qResp.items().isEmpty())
-            ? qResp.items().getFirst().title()
-            : null;
+                ? qResp.items().getFirst().title()
+                : null;
 
         var aResp = stackoverflowClient.getAnswers(questionId, SO_SITE, key, token, SO_POST_FILTER);
         if (aResp != null && aResp.items() != null) {
@@ -64,13 +64,12 @@ public class StackoverflowLinkHandler implements LinkHandler {
 
                 String body = a.bodyMarkdown() != null ? a.bodyMarkdown() : a.body();
                 events.add(new LinkEvent(
-                    "StackOverflow",
-                    "Answer",
-                    title,
-                    a.owner() != null ? a.owner().displayName() : null,
-                    created,
-                    LinkHandler.preview200(body)
-                ));
+                        "StackOverflow",
+                        "Answer",
+                        title,
+                        a.owner() != null ? a.owner().displayName() : null,
+                        created,
+                        LinkHandler.preview200(body)));
             }
         }
 
@@ -82,13 +81,12 @@ public class StackoverflowLinkHandler implements LinkHandler {
 
                 String body = c.bodyMarkdown() != null ? c.bodyMarkdown() : c.body();
                 events.add(new LinkEvent(
-                    "StackOverflow",
-                    "Comment",
-                    title,
-                    c.owner() != null ? c.owner().displayName() : null,
-                    created,
-                    LinkHandler.preview200(body)
-                ));
+                        "StackOverflow",
+                        "Comment",
+                        title,
+                        c.owner() != null ? c.owner().displayName() : null,
+                        created,
+                        LinkHandler.preview200(body)));
             }
         }
 
@@ -96,4 +94,3 @@ public class StackoverflowLinkHandler implements LinkHandler {
         return events;
     }
 }
-

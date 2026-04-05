@@ -45,7 +45,10 @@ public class LinkUpdateScheduler {
                 pool.invokeAll(tasks);
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
-                log.atWarn().addKeyValue("event", "scheduler_interrupted").setCause(e).log("Планировщик прерван");
+                log.atWarn()
+                        .addKeyValue("event", "scheduler_interrupted")
+                        .setCause(e)
+                        .log("Планировщик прерван");
             } finally {
                 pool.shutdown();
             }
@@ -55,10 +58,7 @@ public class LinkUpdateScheduler {
     }
 
     private List<Callable<Void>> splitToTasks(
-        List<LinkUpdateUseCase.LinkToCheck> links,
-        int parallelism,
-        List<FailedLink> failed
-    ) {
+            List<LinkUpdateUseCase.LinkToCheck> links, int parallelism, List<FailedLink> failed) {
         int n = Math.min(parallelism, links.size());
         int chunk = (int) Math.ceil((double) links.size() / n);
 
@@ -99,10 +99,10 @@ public class LinkUpdateScheduler {
         } catch (Exception e) {
             failed.add(new FailedLink(link.linkId(), link.url(), e.getClass().getSimpleName() + ": " + e.getMessage()));
             log.atError()
-                .addKeyValue("event", "scheduler_link_error")
-                .addKeyValue("url", link.url())
-                .setCause(e)
-                .log("Ошибка при обработке ссылки");
+                    .addKeyValue("event", "scheduler_link_error")
+                    .addKeyValue("url", link.url())
+                    .setCause(e)
+                    .log("Ошибка при обработке ссылки");
         }
     }
 
@@ -114,8 +114,12 @@ public class LinkUpdateScheduler {
         StringBuilder sb = new StringBuilder();
         sb.append("Scrapper: ошибки обработки ссылок: ").append(failed.size()).append("\n\n");
         for (FailedLink f : failed) {
-            sb.append("- ").append(f.url()).append("\n")
-                .append("  ").append(f.reason()).append("\n");
+            sb.append("- ")
+                    .append(f.url())
+                    .append("\n")
+                    .append("  ")
+                    .append(f.reason())
+                    .append("\n");
         }
 
         messageSender.send(new LinkUpdate(-1L, "REPORT", sb.toString(), List.of(reportChatId)));

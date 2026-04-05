@@ -19,7 +19,9 @@ public class LinkEventFormatter {
             sb.append("Тип: ").append(e.type()).append("\n");
             sb.append("Тема: ").append(nullToDash(e.title())).append("\n");
             sb.append("Пользователь: ").append(nullToDash(e.user())).append("\n");
-            sb.append("Время: ").append(e.createdAt() != null ? e.createdAt().toString() : "-").append("\n");
+            sb.append("Время: ")
+                    .append(e.createdAt() != null ? e.createdAt().toString() : "-")
+                    .append("\n");
             sb.append("Превью: ").append(nullToDash(e.preview())).append("\n");
 
             if (i < events.size() - 1) sb.append("\n");

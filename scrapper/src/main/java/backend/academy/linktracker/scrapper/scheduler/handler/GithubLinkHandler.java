@@ -44,13 +44,12 @@ public class GithubLinkHandler implements LinkHandler {
                 if (issue.createdAt() != null && !issue.createdAt().isAfter(sinceExclusive)) continue;
 
                 events.add(new LinkEvent(
-                    "GitHub",
-                    "Issue",
-                    issue.title(),
-                    issue.user() != null ? issue.user().login() : null,
-                    issue.createdAt(),
-                    LinkHandler.preview200(issue.body())
-                ));
+                        "GitHub",
+                        "Issue",
+                        issue.title(),
+                        issue.user() != null ? issue.user().login() : null,
+                        issue.createdAt(),
+                        LinkHandler.preview200(issue.body())));
             }
         }
 
@@ -62,13 +61,12 @@ public class GithubLinkHandler implements LinkHandler {
                 }
 
                 events.add(new LinkEvent(
-                    "GitHub",
-                    "Pull Request",
-                    pr.title(),
-                    pr.user() != null ? pr.user().login() : null,
-                    pr.createdAt(),
-                    LinkHandler.preview200(pr.body())
-                ));
+                        "GitHub",
+                        "Pull Request",
+                        pr.title(),
+                        pr.user() != null ? pr.user().login() : null,
+                        pr.createdAt(),
+                        LinkHandler.preview200(pr.body())));
             }
         }
 
@@ -76,4 +74,3 @@ public class GithubLinkHandler implements LinkHandler {
         return events;
     }
 }
-

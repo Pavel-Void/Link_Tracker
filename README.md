@@ -5,24 +5,29 @@ LinkTracker — система из двух сервисов:
 - **scrapper** (порт `8081`) — планировщик, хранит ссылки в PostgreSQL, периодически проверяет обновления и отправляет уведомления в bot.
 
 ## Архитектура (кратко)
+
 - Пользователь общается с **bot**
 - **bot** обращается в **scrapper** по HTTP: `APP_SCRAPPER_BASE_URL`
 - **scrapper** хранит данные в PostgreSQL и отправляет события в **bot** по HTTP: `APP_BOT_BASE_URL`
 
 ## Требования
+
 - JDK 25
 - Docker + Docker Compose (для PostgreSQL и миграций)
 - (опционально) прокси/VPN, если Telegram недоступны
 
 ## Конфигурация
+
 Секреты и URL задаются через переменные окружения.
 
 ### bot env
+
 Пример (`bot/.env`):
 - `TELEGRAM_BOT_TOKEN=...`
 - `APP_SCRAPPER_BASE_URL=http://localhost:8081`
 
 ### scrapper env
+
 Пример (`scrapper/.env`):
 - `GITHUB_TOKEN=...`
 - `STACKOVERFLOW_KEY=...`

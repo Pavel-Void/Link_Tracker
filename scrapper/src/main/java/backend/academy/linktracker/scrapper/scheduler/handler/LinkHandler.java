@@ -17,4 +17,3 @@ public interface LinkHandler {
         return trimmed.substring(0, 200);
     }
 }
-
