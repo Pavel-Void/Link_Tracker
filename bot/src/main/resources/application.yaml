@@ -4,12 +4,45 @@ server:
 spring:
   application:
     name: bot
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9094,localhost:9095,localhost:9096}
+    consumer:
+      key-deserializer: org.springframework.kafka.support.serializer.ErrorHandlingDeserializer
+      value-deserializer: org.springframework.kafka.support.serializer.ErrorHandlingDeserializer
+      properties:
+        spring.deserializer.key.delegate.class: org.apache.kafka.common.serialization.StringDeserializer
+        spring.deserializer.value.delegate.class: org.springframework.kafka.support.serializer.JsonDeserializer
+        spring.json.trusted.packages: backend.academy.linktracker.bot.dto
+        spring.json.value.default.type: backend.academy.linktracker.bot.dto.LinkUpdate
+        spring.json.use.type.headers: false
+      auto-offset-reset: earliest
+
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
+      properties:
+        spring.json.add.type.headers: false
 
 app:
+  notifications:
+    transport: ${APP_NOTIFICATIONS_TRANSPORT:kafka} # kafka | http
+
+  kafka:
+    topic: ${APP_KAFKA_TOPIC:link-updates}
+    dlq-topic: ${APP_KAFKA_DLQ_TOPIC:link-updates-dlq}
+    group-id: ${APP_KAFKA_GROUP_ID:bot-notifications}
+    max-attempts: ${APP_KAFKA_MAX_ATTEMPTS:3}
+    retry-backoff-ms: ${APP_KAFKA_RETRY_BACKOFF_MS:1000}
+    partitions: ${APP_KAFKA_TOPIC_PARTITIONS:6}
+    replication-factor: ${APP_KAFKA_TOPIC_REPLICATION_FACTOR:3}
+    serialization-format: ${APP_KAFKA_SERIALIZATION_FORMAT:json} # json | avro
+    schema-registry-url: ${APP_KAFKA_SCHEMA_REGISTRY_URL:http://localhost:8086}
+
   telegram:
     url: https://api.telegram.org/bot
     token: ${TELEGRAM_BOT_TOKEN} # Use env variable. DO NOT KEEP TOKEN HERE
     update-listener-sleep: 1s
     debug: false
+    polling-enabled: ${APP_TELEGRAM_POLLING_ENABLED:true}
   scrapper:
     base-url: ${APP_SCRAPPER_BASE_URL}

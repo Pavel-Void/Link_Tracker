@@ -22,6 +22,7 @@ public class LinkUpdateScheduler {
     private final LinkCheckerService checkerService;
     private final LinkEventFormatter formatter;
     private final MessageSender messageSender;
+    private final NotificationDispatchService dispatchService;
     private final SchedulerProperties schedulerProperties;
 
     @Scheduled(fixedDelayString = "${app.scheduler.interval:60000}")
@@ -93,8 +94,8 @@ public class LinkUpdateScheduler {
                 return;
             }
 
-            messageSender.send(new LinkUpdate(link.linkId(), link.url(), description, chatIds));
-            useCase.updateLastChecked(link.linkId(), Instant.now());
+            dispatchService.sendAndMarkChecked(
+                    link.linkId(), new LinkUpdate(link.linkId(), link.url(), description, chatIds), Instant.now());
 
         } catch (Exception e) {
             failed.add(new FailedLink(link.linkId(), link.url(), e.getClass().getSimpleName() + ": " + e.getMessage()));

@@ -15,4 +15,8 @@
         <sqlFile path="002_indexes.sql" relativeToChangelogFile="true"/>
     </changeSet>
 
+    <changeSet id="003-outbox" author="P.Aleksandrov">
+        <sqlFile path="003_outbox.sql" relativeToChangelogFile="true"/>
+    </changeSet>
+
 </databaseChangeLog>

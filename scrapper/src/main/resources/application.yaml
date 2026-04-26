@@ -6,6 +6,14 @@ spring:
     name: scrapper
   scheduling:
     enabled: true
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9094,localhost:9095,localhost:9096}
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
+      acks: all
+      properties:
+        spring.json.add.type.headers: false
   datasource:
     url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:link_tracker}
     username: ${DB_USER:link_tracker}
@@ -17,6 +25,22 @@ spring:
       ddl-auto: validate
 
 app:
+  notifications:
+    transport: ${APP_NOTIFICATIONS_TRANSPORT:kafka} # kafka | http
+
+  kafka:
+    topic: ${APP_KAFKA_TOPIC:link-updates}
+    partitions: ${APP_KAFKA_TOPIC_PARTITIONS:6}
+    replication-factor: ${APP_KAFKA_TOPIC_REPLICATION_FACTOR:3}
+    serialization-format: ${APP_KAFKA_SERIALIZATION_FORMAT:json} # json | avro
+    schema-registry-url: ${APP_KAFKA_SCHEMA_REGISTRY_URL:http://localhost:8086}
+    outbox:
+      batch-size: ${APP_KAFKA_OUTBOX_BATCH_SIZE:100}
+      poll-interval-ms: ${APP_KAFKA_OUTBOX_POLL_INTERVAL_MS:1000}
+      max-attempts: ${APP_KAFKA_OUTBOX_MAX_ATTEMPTS:5}
+      retry-backoff-ms: ${APP_KAFKA_OUTBOX_RETRY_BACKOFF_MS:1000}
+      requeue-in-progress-after-seconds: ${APP_KAFKA_OUTBOX_REQUEUE_SECONDS:300}
+
   database:
     access-type: SQL # SQL | ORM
 

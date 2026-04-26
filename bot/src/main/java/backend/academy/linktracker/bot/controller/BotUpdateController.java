@@ -1,8 +1,7 @@
 package backend.academy.linktracker.bot.controller;
 
 import backend.academy.linktracker.bot.dto.LinkUpdate;
-import com.pengrad.telegrambot.TelegramBot;
-import com.pengrad.telegrambot.request.SendMessage;
+import backend.academy.linktracker.bot.service.LinkUpdateNotificationService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -18,7 +17,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RequiredArgsConstructor
 public class BotUpdateController {
 
-    private final TelegramBot telegramBot;
+    private final LinkUpdateNotificationService notificationService;
 
     @PostMapping
     public ResponseEntity<Void> receiveUpdate(@Valid @RequestBody LinkUpdate update) {
@@ -28,18 +27,12 @@ public class BotUpdateController {
                 .addKeyValue("chats", update.tgChatIds())
                 .log("Получено обновление от Scrapper");
 
-        if (update.url() == null
-                || update.tgChatIds() == null
-                || update.tgChatIds().isEmpty()) {
+        try {
+            notificationService.dispatch(update);
+        } catch (IllegalArgumentException e) {
             log.atWarn().addKeyValue("event", "update_invalid").log("Получено невалидное обновление");
             return ResponseEntity.badRequest().build();
         }
-
-        String text = "Обновление по ссылке: " + update.url()
-                + (update.description() != null ? "\n" + update.description() : "");
-
-        update.tgChatIds().forEach(chatId -> telegramBot.execute(new SendMessage(chatId, text)));
-
         return ResponseEntity.ok().build();
     }
 }

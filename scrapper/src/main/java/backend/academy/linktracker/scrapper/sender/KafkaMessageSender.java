@@ -1,0 +1,43 @@
+package backend.academy.linktracker.scrapper.sender;
+
+import backend.academy.linktracker.scrapper.dto.LinkUpdate;
+import backend.academy.linktracker.scrapper.outbox.OutboxEventRepository;
+import backend.academy.linktracker.scrapper.properties.KafkaNotificationProperties;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.stereotype.Component;
+
+@Slf4j
+@Component
+@RequiredArgsConstructor
+@ConditionalOnProperty(prefix = "app.notifications", name = "transport", havingValue = "kafka", matchIfMissing = true)
+public class KafkaMessageSender implements MessageSender {
+
+    private final OutboxEventRepository outboxRepository;
+    private final KafkaNotificationProperties properties;
+    private final ObjectMapper objectMapper;
+
+    @Override
+    public void send(LinkUpdate update) {
+        String topic = properties.getTopic();
+        String key = update.id() == null ? "unknown" : update.id().toString();
+        String payload = toPayload(update);
+        outboxRepository.enqueue(topic, key, payload);
+        log.atInfo()
+                .addKeyValue("event", "outbox_event_saved")
+                .addKeyValue("topic", topic)
+                .addKeyValue("key", key)
+                .log("Событие сохранено в outbox");
+    }
+
+    private String toPayload(LinkUpdate update) {
+        try {
+            return objectMapper.writeValueAsString(update);
+        } catch (JsonProcessingException e) {
+            throw new IllegalStateException("Не удалось сериализовать LinkUpdate в JSON", e);
+        }
+    }
+}
