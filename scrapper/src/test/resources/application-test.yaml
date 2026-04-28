@@ -1,4 +1,8 @@
 app:
+  notifications:
+    transport: http
+  kafka:
+    serialization-format: json
   stackoverflow:
     base-url: ${wiremock.server.baseUrl}
     key: test-key

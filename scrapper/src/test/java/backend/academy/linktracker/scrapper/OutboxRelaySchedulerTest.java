@@ -1,0 +1,110 @@
+package backend.academy.linktracker.scrapper;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import backend.academy.linktracker.scrapper.dto.LinkUpdate;
+import backend.academy.linktracker.scrapper.outbox.OutboxEventPublisher;
+import backend.academy.linktracker.scrapper.outbox.OutboxEventRepository;
+import backend.academy.linktracker.scrapper.outbox.OutboxRelayScheduler;
+import backend.academy.linktracker.scrapper.properties.OutboxProperties;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import java.time.Duration;
+import java.util.List;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
+import org.mockito.Mockito;
+
+class OutboxRelaySchedulerTest {
+
+    private OutboxEventRepository repository;
+    private OutboxEventPublisher publisher;
+    private ObjectMapper objectMapper;
+    private OutboxRelayScheduler scheduler;
+
+    @BeforeEach
+    void setUp() {
+        repository = Mockito.mock(OutboxEventRepository.class);
+        publisher = Mockito.mock(OutboxEventPublisher.class);
+        OutboxProperties properties = new OutboxProperties();
+        properties.setBatchSize(10);
+        properties.setMaxAttempts(3);
+        properties.setRetryBackoffMs(1000);
+        properties.setRequeueInProgressAfterSeconds(300);
+        objectMapper = new ObjectMapper();
+
+        scheduler = new OutboxRelayScheduler(repository, publisher, properties, objectMapper);
+    }
+
+    @Test
+    @DisplayName("Outbox relay: успешно публикует событие и помечает его SENT")
+    void publishPendingEvents_success_marksSent() throws Exception {
+        LinkUpdate update = new LinkUpdate(1L, "https://github.com/acme/repo", "new commit", List.of(100L));
+        String payload = objectMapper.writeValueAsString(update);
+
+        var event = new OutboxEventRepository.OutboxEvent(10L, "link-updates", "1", payload, 0);
+
+        when(repository.claimPendingBatch(anyInt())).thenReturn(List.of(event));
+
+        scheduler.publishPendingEvents();
+
+        verify(repository).requeueStuckInProgress(Duration.ofSeconds(300));
+        verify(publisher).publish(eq("link-updates"), eq("1"), eq(update));
+        verify(repository).markSent(10L);
+    }
+
+    @Test
+    @DisplayName("Outbox relay: при ошибке публикации до лимита попыток планирует retry")
+    void publishPendingEvents_publishFailsBeforeLimit_marksRetry() throws Exception {
+        LinkUpdate update = new LinkUpdate(2L, "https://github.com/acme/repo", "new commit", List.of(100L));
+        String payload = objectMapper.writeValueAsString(update);
+
+        var event = new OutboxEventRepository.OutboxEvent(20L, "link-updates", "2", payload, 0);
+
+        when(repository.claimPendingBatch(anyInt())).thenReturn(List.of(event));
+        Mockito.doThrow(new RuntimeException("Kafka unavailable"))
+            .when(publisher)
+            .publish(eq("link-updates"), eq("2"), eq(update));
+
+        scheduler.publishPendingEvents();
+
+        ArgumentCaptor<Integer> attemptsCaptor = ArgumentCaptor.forClass(Integer.class);
+        verify(repository).markRetry(eq(20L), attemptsCaptor.capture(), Mockito.any(), Mockito.contains("Kafka"));
+        assertThat(attemptsCaptor.getValue()).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("Outbox relay: при исчерпании попыток помечает событие DEAD")
+    void publishPendingEvents_publishFailsOnLastAttempt_marksDead() throws Exception {
+        LinkUpdate update = new LinkUpdate(3L, "https://github.com/acme/repo", "new commit", List.of(100L));
+        String payload = objectMapper.writeValueAsString(update);
+
+        var event = new OutboxEventRepository.OutboxEvent(30L, "link-updates", "3", payload, 2);
+
+        when(repository.claimPendingBatch(anyInt())).thenReturn(List.of(event));
+        Mockito.doThrow(new RuntimeException("Kafka unavailable"))
+            .when(publisher)
+            .publish(eq("link-updates"), eq("3"), eq(update));
+
+        scheduler.publishPendingEvents();
+
+        verify(repository).markDead(eq(30L), eq(3), Mockito.contains("Kafka"));
+    }
+
+    @Test
+    @DisplayName("Outbox relay: битый JSON payload после исчерпания попыток помечается DEAD")
+    void publishPendingEvents_invalidJsonOnLastAttempt_marksDead() {
+        var event = new OutboxEventRepository.OutboxEvent(40L, "link-updates", "4", "not-json", 2);
+
+        when(repository.claimPendingBatch(anyInt())).thenReturn(List.of(event));
+
+        scheduler.publishPendingEvents();
+
+        verify(repository).markDead(eq(40L), eq(3), Mockito.anyString());
+    }
+}

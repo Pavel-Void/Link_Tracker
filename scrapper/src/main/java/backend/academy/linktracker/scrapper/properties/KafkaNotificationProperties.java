@@ -32,3 +32,6 @@ public class KafkaNotificationProperties {
     @NotBlank
     private String schemaRegistryUrl = "http://localhost:8086";
 }
+
+
+

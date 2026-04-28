@@ -32,8 +32,7 @@ public class KafkaProducerConfiguration {
     @Bean
     @ConditionalOnProperty(prefix = "app.kafka", name = "serialization-format", havingValue = "avro")
     public ProducerFactory<String, GenericRecord> avroProducerFactory(
-            @Value("${spring.kafka.bootstrap-servers}") String bootstrapServers,
-            KafkaNotificationProperties properties) {
+            @Value("${spring.kafka.bootstrap-servers}") String bootstrapServers, KafkaNotificationProperties properties) {
         Map<String, Object> config = new HashMap<>();
         config.put(ProducerConfig.BOOTSTRAP_SERVERS_CONFIG, bootstrapServers);
         config.put(ProducerConfig.KEY_SERIALIZER_CLASS_CONFIG, StringSerializer.class);
@@ -45,8 +44,7 @@ public class KafkaProducerConfiguration {
 
     @Bean
     @ConditionalOnProperty(prefix = "app.kafka", name = "serialization-format", havingValue = "avro")
-    public KafkaTemplate<String, GenericRecord> avroKafkaTemplate(
-            ProducerFactory<String, GenericRecord> avroProducerFactory) {
+    public KafkaTemplate<String, GenericRecord> avroKafkaTemplate(ProducerFactory<String, GenericRecord> avroProducerFactory) {
         return new KafkaTemplate<>(avroProducerFactory);
     }
 }

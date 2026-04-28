@@ -1,0 +1,51 @@
+package backend.academy.linktracker.scrapper.outbox;
+
+import backend.academy.linktracker.scrapper.dto.LinkUpdate;
+import java.io.IOException;
+import java.io.InputStream;
+import java.util.concurrent.TimeUnit;
+import org.apache.avro.Schema;
+import org.apache.avro.generic.GenericData;
+import org.apache.avro.generic.GenericRecord;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.core.io.ClassPathResource;
+import org.springframework.kafka.core.KafkaTemplate;
+import org.springframework.stereotype.Component;
+
+@Component
+@ConditionalOnProperty(prefix = "app.kafka", name = "serialization-format", havingValue = "avro")
+public class AvroOutboxEventPublisher implements OutboxEventPublisher {
+
+    private static final String AVRO_SCHEMA_PATH = "avro/link-update.avsc";
+
+    private final KafkaTemplate<String, GenericRecord> avroKafkaTemplate;
+    private final Schema schema;
+
+    public AvroOutboxEventPublisher(KafkaTemplate<String, GenericRecord> avroKafkaTemplate) throws IOException {
+        this.avroKafkaTemplate = avroKafkaTemplate;
+        this.schema = loadSchema();
+    }
+
+    @Override
+    public void publish(String topic, String key, LinkUpdate update) throws Exception {
+        avroKafkaTemplate.send(topic, key, toGenericRecord(update)).get(10, TimeUnit.SECONDS);
+    }
+
+    private GenericRecord toGenericRecord(LinkUpdate update) {
+        GenericRecord record = new GenericData.Record(schema);
+        record.put("id", update.id());
+        record.put("url", update.url());
+        record.put("description", update.description() == null ? "" : update.description());
+        record.put("tgChatIds", update.tgChatIds());
+        return record;
+    }
+
+    private Schema loadSchema() throws IOException {
+        try (InputStream input = new ClassPathResource(AVRO_SCHEMA_PATH).getInputStream()) {
+            return new Schema.Parser().parse(input);
+        }
+    }
+}
+
+
+

@@ -8,7 +8,38 @@ LinkTracker — система из двух сервисов:
 
 - Пользователь общается с **bot**
 - **bot** обращается в **scrapper** по HTTP: `APP_SCRAPPER_BASE_URL`
-- **scrapper** хранит данные в PostgreSQL и отправляет события в **bot** по HTTP: `APP_BOT_BASE_URL`
+- **scrapper** хранит данные в PostgreSQL и отправляет события в **bot**:
+  - по умолчанию через Kafka (`app.notifications.transport=kafka`)
+  - опционально по HTTP (`app.notifications.transport=http`)
+
+## Kafka уведомления
+
+- Кластер поднимается в `docker-compose.yml` в режиме KRaft: `kafka-1`, `kafka-2`, `kafka-3`.
+- Для Avro добавлен `schema-registry` (порт `8086`) и интеграция с Kafka UI.
+- Топики:
+  - `link-updates` — основной поток уведомлений Scrapper -> Bot
+  - `link-updates-dlq` — сообщения, не обработанные после retry или с ошибкой десериализации/валидации
+- Создание топиков делается `kafka-init` сервисом (idempotent через `--if-not-exists`).
+- Scrapper отправляет события по паттерну Transactional Outbox:
+  - запись события в таблицу `notification_outbox`
+  - фоновый relay публикует событие в Kafka
+  - при ошибках применяет retry/backoff, затем переводит событие в `DEAD`
+
+### Формат сообщений
+
+- По умолчанию используется JSON (`app.kafka.serialization-format=json`), модель совпадает с HTTP-контрактом `LinkUpdate`.
+- Дополнительно поддержан Avro-режим (`app.kafka.serialization-format=avro`) через Schema Registry.
+- Avro-схема хранится в:
+  - `scrapper/src/main/resources/avro/link-update.avsc`
+  - `bot/src/main/resources/avro/link-update.avsc`
+
+### Почему такие настройки топика
+
+- `partitions=6`: даёт параллелизм по чтению/записи и запас по росту нагрузки.
+- `replication-factor=3`: каждая партиция хранится на каждом из 3 брокеров, что повышает отказоустойчивость.
+- Для внутренних топиков Kafka выставлены `min.insync.replicas=2` и `acks=all`, чтобы не подтверждать запись при потере кворума.
+- Ключ сообщения — `id` ссылки, чтобы события одной ссылки стабильно попадали в одну партицию и сохраняли порядок.
+- `replication-factor=3` выбран для выживаемости при потере одного брокера без остановки обработки.
 
 ## Требования
 

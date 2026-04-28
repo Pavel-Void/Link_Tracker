@@ -20,6 +20,7 @@ import backend.academy.linktracker.scrapper.scheduler.LinkEvent;
 import backend.academy.linktracker.scrapper.scheduler.LinkEventFormatter;
 import backend.academy.linktracker.scrapper.scheduler.LinkUpdateScheduler;
 import backend.academy.linktracker.scrapper.scheduler.LinkUpdateUseCase;
+import backend.academy.linktracker.scrapper.scheduler.NotificationDispatchService;
 import backend.academy.linktracker.scrapper.sender.MessageSender;
 import java.time.Instant;
 import java.util.List;
@@ -46,6 +47,9 @@ class LinkUpdateSchedulerParallelAndReportTest {
     @Mock
     private MessageSender messageSender;
 
+    @Mock
+    private NotificationDispatchService dispatchService;
+
     private SchedulerProperties schedulerProperties;
 
     @BeforeEach
@@ -60,7 +64,8 @@ class LinkUpdateSchedulerParallelAndReportTest {
     @DisplayName("Пакетная обработка (parallelism=4): все ссылки из батча обрабатываются")
     void checkUpdates_parallelism4_processesAllLinks() {
         LinkUpdateScheduler scheduler =
-                new LinkUpdateScheduler(useCase, checkerService, formatter, messageSender, schedulerProperties);
+                new LinkUpdateScheduler(
+                        useCase, checkerService, formatter, messageSender, dispatchService, schedulerProperties);
 
         Instant past = Instant.now().minusSeconds(3600);
         List<LinkUpdateUseCase.LinkToCheck> links = List.of(
@@ -77,8 +82,9 @@ class LinkUpdateSchedulerParallelAndReportTest {
         assertThatCode(scheduler::checkUpdates).doesNotThrowAnyException();
 
         verify(checkerService, times(links.size())).check(anyString(), any());
-        // lastChecked должен обновиться для каждой ссылки
+        // lastChecked должен обновиться для каждой ссылки без изменений
         verify(useCase, times(links.size())).updateLastChecked(anyLong(), any());
+        verify(dispatchService, never()).sendAndMarkChecked(anyLong(), any(), any());
         verify(messageSender, never()).send(any());
     }
 
@@ -86,7 +92,8 @@ class LinkUpdateSchedulerParallelAndReportTest {
     @DisplayName("Пакетная обработка: часть ссылок падает, остальные обрабатываются + формируется отчёт")
     void checkUpdates_someLinksFail_errorsIsolated_reportIsSent() {
         LinkUpdateScheduler scheduler =
-                new LinkUpdateScheduler(useCase, checkerService, formatter, messageSender, schedulerProperties);
+                new LinkUpdateScheduler(
+                        useCase, checkerService, formatter, messageSender, dispatchService, schedulerProperties);
 
         Instant past = Instant.now().minusSeconds(3600);
         Instant recent = Instant.now();
@@ -109,27 +116,25 @@ class LinkUpdateSchedulerParallelAndReportTest {
 
         assertThatCode(scheduler::checkUpdates).doesNotThrowAnyException();
 
-        // 1) отправили обновление по OK ссылке
-        ArgumentCaptor<LinkUpdate> updates = ArgumentCaptor.forClass(LinkUpdate.class);
-        verify(messageSender, atLeast(2)).send(updates.capture());
+        // 1) обновление по OK ссылке отправляется через dispatch service
+        ArgumentCaptor<LinkUpdate> dispatched = ArgumentCaptor.forClass(LinkUpdate.class);
+        verify(dispatchService, times(1)).sendAndMarkChecked(eq(ok.linkId()), dispatched.capture(), any());
+        assertThat(dispatched.getValue().url()).isEqualTo(ok.url());
+        assertThat(dispatched.getValue().tgChatIds()).containsExactly(200L);
+        assertThat(dispatched.getValue().description()).isEqualTo("formatted");
 
-        List<LinkUpdate> sent = updates.getAllValues();
-        assertThat(sent).anySatisfy(u -> {
-            assertThat(u.url()).isEqualTo(ok.url());
-            assertThat(u.tgChatIds()).containsExactly(200L);
-            assertThat(u.description()).isEqualTo("formatted");
-        });
-
-        // 2) отправили отчёт (url=REPORT) в reportChatId, и он содержит обе broken-ссылки
-        assertThat(sent).anySatisfy(u -> {
+        // 2) отчёт (url=REPORT) отправляется отдельным message sender в reportChatId
+        ArgumentCaptor<LinkUpdate> reportCaptor = ArgumentCaptor.forClass(LinkUpdate.class);
+        verify(messageSender, times(1)).send(reportCaptor.capture());
+        assertThat(List.of(reportCaptor.getValue())).anySatisfy(u -> {
             assertThat(u.url()).isEqualTo("REPORT");
             assertThat(u.tgChatIds()).containsExactly(123L);
             assertThat(u.description()).contains(broken1.url());
             assertThat(u.description()).contains(broken2.url());
         });
 
-        // updateLastChecked вызывается только для OK (т.к. broken перехвачены исключением)
-        verify(useCase, times(1)).updateLastChecked(eq(ok.linkId()), any());
+        // updateLastChecked по OK обновляется внутри dispatch service, в scheduler напрямую не вызывается
+        verify(useCase, never()).updateLastChecked(eq(ok.linkId()), any());
         verify(useCase, never()).updateLastChecked(eq(broken1.linkId()), any());
         verify(useCase, never()).updateLastChecked(eq(broken2.linkId()), any());
     }

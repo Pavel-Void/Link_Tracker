@@ -19,6 +19,7 @@ import backend.academy.linktracker.scrapper.scheduler.LinkEvent;
 import backend.academy.linktracker.scrapper.scheduler.LinkEventFormatter;
 import backend.academy.linktracker.scrapper.scheduler.LinkUpdateScheduler;
 import backend.academy.linktracker.scrapper.scheduler.LinkUpdateUseCase;
+import backend.academy.linktracker.scrapper.scheduler.NotificationDispatchService;
 import backend.academy.linktracker.scrapper.sender.MessageSender;
 import java.time.Instant;
 import java.util.List;
@@ -46,6 +47,9 @@ class LinkUpdateSchedulerTest {
     @Mock
     private MessageSender messageSender;
 
+    @Mock
+    private NotificationDispatchService dispatchService;
+
     private LinkUpdateScheduler scheduler;
 
     @BeforeEach
@@ -55,7 +59,8 @@ class LinkUpdateSchedulerTest {
         schedulerProperties.setParallelism(1);
         schedulerProperties.setReportChatId(-1);
 
-        scheduler = new LinkUpdateScheduler(useCase, checkerService, formatter, messageSender, schedulerProperties);
+        scheduler = new LinkUpdateScheduler(
+                useCase, checkerService, formatter, messageSender, dispatchService, schedulerProperties);
     }
 
     @Test
@@ -81,14 +86,13 @@ class LinkUpdateSchedulerTest {
         scheduler.checkUpdates();
 
         ArgumentCaptor<LinkUpdate> captor = ArgumentCaptor.forClass(LinkUpdate.class);
-        verify(messageSender, times(1)).send(captor.capture());
+        verify(dispatchService, times(1)).sendAndMarkChecked(eq(1L), captor.capture(), any());
 
         LinkUpdate sentUpdate = captor.getValue();
         assertThat(sentUpdate.url()).isEqualTo(changedUrl);
         assertThat(sentUpdate.tgChatIds()).containsExactlyInAnyOrder(100L, 200L);
         assertThat(sentUpdate.tgChatIds()).doesNotContain(300L);
 
-        verify(useCase, times(1)).updateLastChecked(eq(1L), any());
         verify(useCase, times(1)).updateLastChecked(eq(2L), any());
     }
 
@@ -103,7 +107,7 @@ class LinkUpdateSchedulerTest {
 
         scheduler.checkUpdates();
 
-        verify(messageSender, never()).send(any());
+        verify(dispatchService, never()).sendAndMarkChecked(anyLong(), any(), any());
         verify(useCase, times(1)).updateLastChecked(eq(1L), any());
     }
 
@@ -126,9 +130,8 @@ class LinkUpdateSchedulerTest {
         scheduler.checkUpdates();
 
         ArgumentCaptor<LinkUpdate> captor = ArgumentCaptor.forClass(LinkUpdate.class);
-        verify(messageSender).send(captor.capture());
+        verify(dispatchService).sendAndMarkChecked(eq(1L), captor.capture(), any());
         assertThat(captor.getValue().tgChatIds()).containsExactly(42L);
-        verify(useCase).updateLastChecked(eq(1L), any());
     }
 
     @Test
@@ -147,7 +150,7 @@ class LinkUpdateSchedulerTest {
                         null));
 
         assertThatCode(scheduler::checkUpdates).doesNotThrowAnyException();
-        verify(messageSender, never()).send(any());
+        verify(dispatchService, never()).sendAndMarkChecked(anyLong(), any(), any());
         verify(useCase, never()).updateLastChecked(anyLong(), any());
     }
 
@@ -172,8 +175,8 @@ class LinkUpdateSchedulerTest {
         assertThatCode(scheduler::checkUpdates).doesNotThrowAnyException();
 
         ArgumentCaptor<LinkUpdate> captor = ArgumentCaptor.forClass(LinkUpdate.class);
-        verify(messageSender, times(1)).send(captor.capture());
+        verify(dispatchService, times(1)).sendAndMarkChecked(eq(2L), captor.capture(), any());
         assertThat(captor.getValue().tgChatIds()).containsExactly(200L);
-        verify(useCase).updateLastChecked(eq(2L), any());
+        verify(useCase, never()).updateLastChecked(eq(2L), any());
     }
 }
