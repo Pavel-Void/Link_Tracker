@@ -45,8 +45,13 @@ public class AvroKafkaLinkUpdateConsumer {
         try {
             long id = toLong(field(payload, "id"));
             String url = toStringValue(field(payload, "url"));
+            if (url == null) {
+                throw new LinkUpdateValidationException("Поле url не может быть null");
+            }
+
             Object descriptionValue = field(payload, "description");
             String description = descriptionValue == null ? null : toStringValue(descriptionValue);
+
             List<Long> chatIds = toLongList(field(payload, "tgChatIds"));
             return new LinkUpdate(id, url, description, chatIds);
         } catch (RuntimeException e) {
@@ -56,9 +61,9 @@ public class AvroKafkaLinkUpdateConsumer {
         }
     }
 
-    private Object field(Object payload, String name) throws Exception {
-        if (payload instanceof GenericRecord record) {
-            return record.get(name);
+    private Object field(Object payload, String name) throws ReflectiveOperationException {
+        if (payload instanceof GenericRecord avroRecord) {
+            return avroRecord.get(name);
         }
         Method getMethod = payload.getClass().getMethod("get", String.class);
         return getMethod.invoke(payload, name);
@@ -76,20 +81,18 @@ public class AvroKafkaLinkUpdateConsumer {
     }
 
     private static List<Long> toLongList(Object value) {
-        if (value == null) {
-            throw new LinkUpdateValidationException("Поле tgChatIds пустое");
-        }
-        if (value instanceof Collection<?> collection) {
-            return mapToLongs(collection);
-        }
-        if (value instanceof Iterable<?> iterable) {
-            List<Object> items = new ArrayList<>();
-            for (Object item : iterable) {
-                items.add(item);
+        return switch (value) {
+            case null -> throw new LinkUpdateValidationException("Поле tgChatIds пустое");
+            case Collection<?> collection -> mapToLongs(collection);
+            case Iterable<?> iterable -> {
+                List<Object> items = new ArrayList<>();
+                for (Object item : iterable) {
+                    items.add(item);
+                }
+                yield mapToLongs(items);
             }
-            return mapToLongs(items);
-        }
-        throw new LinkUpdateValidationException("Поле tgChatIds должно быть массивом");
+            default -> throw new LinkUpdateValidationException("Поле tgChatIds должно быть массивом или коллекцией");
+        };
     }
 
     private static List<Long> mapToLongs(Collection<?> values) {

@@ -30,5 +30,3 @@ public class KafkaLinkUpdateConsumer {
                 .log("Kafka-сообщение обработано");
     }
 }
-
-

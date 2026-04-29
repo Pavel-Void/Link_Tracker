@@ -7,7 +7,6 @@ import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.atLeast;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -63,9 +62,8 @@ class LinkUpdateSchedulerParallelAndReportTest {
     @Test
     @DisplayName("Пакетная обработка (parallelism=4): все ссылки из батча обрабатываются")
     void checkUpdates_parallelism4_processesAllLinks() {
-        LinkUpdateScheduler scheduler =
-                new LinkUpdateScheduler(
-                        useCase, checkerService, formatter, messageSender, dispatchService, schedulerProperties);
+        LinkUpdateScheduler scheduler = new LinkUpdateScheduler(
+                useCase, checkerService, formatter, messageSender, dispatchService, schedulerProperties);
 
         Instant past = Instant.now().minusSeconds(3600);
         List<LinkUpdateUseCase.LinkToCheck> links = List.of(
@@ -91,9 +89,8 @@ class LinkUpdateSchedulerParallelAndReportTest {
     @Test
     @DisplayName("Пакетная обработка: часть ссылок падает, остальные обрабатываются + формируется отчёт")
     void checkUpdates_someLinksFail_errorsIsolated_reportIsSent() {
-        LinkUpdateScheduler scheduler =
-                new LinkUpdateScheduler(
-                        useCase, checkerService, formatter, messageSender, dispatchService, schedulerProperties);
+        LinkUpdateScheduler scheduler = new LinkUpdateScheduler(
+                useCase, checkerService, formatter, messageSender, dispatchService, schedulerProperties);
 
         Instant past = Instant.now().minusSeconds(3600);
         Instant recent = Instant.now();

@@ -9,7 +9,7 @@ import lombok.Setter;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.validation.annotation.Validated;
 
-@ConfigurationProperties(prefix = "app.kafka")
+@ConfigurationProperties(prefix = "app.kafka.notifications")
 @Validated
 @Getter
 @Setter
@@ -32,6 +32,3 @@ public class KafkaNotificationProperties {
     @NotBlank
     private String schemaRegistryUrl = "http://localhost:8086";
 }
-
-
-

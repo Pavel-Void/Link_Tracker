@@ -24,7 +24,8 @@ public class OutboxRelayScheduler {
 
     @Scheduled(fixedDelayString = "${app.kafka.outbox.poll-interval-ms:1000}")
     public void publishPendingEvents() {
-        outboxRepository.requeueStuckInProgress(Duration.ofSeconds(outboxProperties.getRequeueInProgressAfterSeconds()));
+        outboxRepository.requeueStuckInProgress(
+                Duration.ofSeconds(outboxProperties.getRequeueInProgressAfterSeconds()));
 
         var events = outboxRepository.claimPendingBatch(outboxProperties.getBatchSize());
         if (events.isEmpty()) {
@@ -71,4 +72,3 @@ public class OutboxRelayScheduler {
         return text.length() <= 1000 ? text : text.substring(0, 1000);
     }
 }
-

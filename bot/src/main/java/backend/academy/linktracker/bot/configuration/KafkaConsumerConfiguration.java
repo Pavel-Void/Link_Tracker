@@ -19,6 +19,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.kafka.annotation.EnableKafka;
 import org.springframework.kafka.config.ConcurrentKafkaListenerContainerFactory;
 import org.springframework.kafka.config.TopicBuilder;
 import org.springframework.kafka.core.ConsumerFactory;
@@ -28,13 +29,14 @@ import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.kafka.core.ProducerFactory;
 import org.springframework.kafka.listener.CommonErrorHandler;
 import org.springframework.kafka.listener.ConsumerRecordRecoverer;
-import org.springframework.kafka.listener.DefaultErrorHandler;
 import org.springframework.kafka.listener.DeadLetterPublishingRecoverer;
+import org.springframework.kafka.listener.DefaultErrorHandler;
 import org.springframework.kafka.support.serializer.DeserializationException;
 import org.springframework.kafka.support.serializer.ErrorHandlingDeserializer;
 import org.springframework.util.backoff.FixedBackOff;
 
 @Configuration
+@EnableKafka
 @ConditionalOnProperty(prefix = "app.notifications", name = "transport", havingValue = "kafka", matchIfMissing = true)
 public class KafkaConsumerConfiguration {
 
@@ -55,14 +57,21 @@ public class KafkaConsumerConfiguration {
     }
 
     @Bean
-    @ConditionalOnProperty(prefix = "app.kafka", name = "serialization-format", havingValue = "json", matchIfMissing = true)
-    public CommonErrorHandler kafkaErrorHandler(KafkaTemplate<Object, Object> kafkaTemplate, BotKafkaProperties properties) {
+    @ConditionalOnProperty(
+            prefix = "app.kafka",
+            name = "serialization-format",
+            havingValue = "json",
+            matchIfMissing = true)
+    public CommonErrorHandler kafkaErrorHandler(
+            KafkaTemplate<Object, Object> kafkaTemplate, BotKafkaProperties properties) {
         var recoverer = new DeadLetterPublishingRecoverer(
                 kafkaTemplate,
-                (consumerRecord, exception) -> new TopicPartition(properties.getDlqTopic(), consumerRecord.partition()));
+                (consumerRecord, exception) ->
+                        new TopicPartition(properties.getDlqTopic(), consumerRecord.partition()));
 
         long retries = Math.max(0, properties.getMaxAttempts() - 1L);
-        var errorHandler = new DefaultErrorHandler(recoverer, new FixedBackOff(properties.getRetryBackoffMs(), retries));
+        var errorHandler =
+                new DefaultErrorHandler(recoverer, new FixedBackOff(properties.getRetryBackoffMs(), retries));
         errorHandler.addNotRetryableExceptions(
                 LinkUpdateValidationException.class,
                 DeserializationException.class,
@@ -72,12 +81,17 @@ public class KafkaConsumerConfiguration {
     }
 
     @Bean
-    @ConditionalOnProperty(prefix = "app.kafka", name = "serialization-format", havingValue = "json", matchIfMissing = true)
+    @ConditionalOnProperty(
+            prefix = "app.kafka",
+            name = "serialization-format",
+            havingValue = "json",
+            matchIfMissing = true)
     public ConcurrentKafkaListenerContainerFactory<String, backend.academy.linktracker.bot.dto.LinkUpdate>
             linkUpdatesKafkaListenerContainerFactory(
                     ConsumerFactory<String, backend.academy.linktracker.bot.dto.LinkUpdate> consumerFactory,
                     CommonErrorHandler kafkaErrorHandler) {
-        var factory = new ConcurrentKafkaListenerContainerFactory<String, backend.academy.linktracker.bot.dto.LinkUpdate>();
+        var factory =
+                new ConcurrentKafkaListenerContainerFactory<String, backend.academy.linktracker.bot.dto.LinkUpdate>();
         factory.setConsumerFactory(consumerFactory);
         factory.setCommonErrorHandler(kafkaErrorHandler);
         return factory;
@@ -135,7 +149,8 @@ public class KafkaConsumerConfiguration {
         };
 
         long retries = Math.max(0, properties.getMaxAttempts() - 1L);
-        var errorHandler = new DefaultErrorHandler(recoverer, new FixedBackOff(properties.getRetryBackoffMs(), retries));
+        var errorHandler =
+                new DefaultErrorHandler(recoverer, new FixedBackOff(properties.getRetryBackoffMs(), retries));
         errorHandler.addNotRetryableExceptions(
                 LinkUpdateValidationException.class,
                 DeserializationException.class,
@@ -144,7 +159,8 @@ public class KafkaConsumerConfiguration {
         return errorHandler;
     }
 
-    private static byte[] resolveDlqValue(org.apache.kafka.clients.consumer.ConsumerRecord<?, ?> record, Exception exception) {
+    private static byte[] resolveDlqValue(
+            org.apache.kafka.clients.consumer.ConsumerRecord<?, ?> record, Exception exception) {
         if (exception instanceof DeserializationException deserializationException) {
             byte[] data = deserializationException.getData();
             if (data != null) {

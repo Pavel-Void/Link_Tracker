@@ -1,6 +1,7 @@
 package backend.academy.linktracker.bot;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.reset;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -45,7 +46,9 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 class ScrapperOutboxKafkaBotIntegrationTest {
 
     private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
-    private static final String TOPIC = "link-updates";
+    private static final String TOPIC = "link-updates-outbox-" + java.util.UUID.randomUUID();
+    private static final String DLQ_TOPIC = "link-updates-outbox-dlq-" + java.util.UUID.randomUUID();
+    private static final String GROUP_ID = "bot-scrapper-outbox-it-" + java.util.UUID.randomUUID();
 
     @Autowired
     private KafkaContainer kafka;
@@ -58,8 +61,8 @@ class ScrapperOutboxKafkaBotIntegrationTest {
         registry.add("spring.kafka.bootstrap-servers", TestcontainersConfiguration.KAFKA::getBootstrapServers);
         registry.add("app.notifications.transport", () -> "kafka");
         registry.add("app.kafka.topic", () -> TOPIC);
-        registry.add("app.kafka.dlq-topic", () -> "link-updates-dlq");
-        registry.add("app.kafka.group-id", () -> "bot-scrapper-outbox-it");
+        registry.add("app.kafka.dlq-topic", () -> DLQ_TOPIC);
+        registry.add("app.kafka.group-id", () -> GROUP_ID);
         registry.add("app.kafka.partitions", () -> 1);
         registry.add("app.kafka.replication-factor", () -> 1);
         registry.add("app.kafka.max-attempts", () -> 3);
@@ -104,10 +107,7 @@ class ScrapperOutboxKafkaBotIntegrationTest {
 
         scrapperKafkaMessageSender = new KafkaMessageSender(outboxRepository, kafkaProperties, OBJECT_MAPPER);
         outboxRelayScheduler = new OutboxRelayScheduler(
-            outboxRepository,
-            new JsonOutboxEventPublisher(scrapperKafkaTemplate),
-            outboxProperties,
-            OBJECT_MAPPER);
+                outboxRepository, new JsonOutboxEventPublisher(scrapperKafkaTemplate), outboxProperties, OBJECT_MAPPER);
     }
 
     @AfterEach
@@ -120,18 +120,17 @@ class ScrapperOutboxKafkaBotIntegrationTest {
     @Test
     void scrapperOutboxKafkaBot_happyPath_deliversNotification() {
         LinkUpdate update = new LinkUpdate(
-            System.nanoTime(),
-            "https://github.com/acme/outbox-repo",
-            "new commit from scrapper outbox",
-            List.of(12345L));
+                System.nanoTime(),
+                "https://github.com/acme/outbox-repo",
+                "new commit from scrapper outbox",
+                List.of(12345L));
 
         scrapperKafkaMessageSender.send(update);
         outboxRelayScheduler.publishPendingEvents();
         scrapperKafkaTemplate.flush();
 
-        Awaitility.await()
-            .atMost(Duration.ofSeconds(15))
-            .untilAsserted(() -> verify(telegramBot).execute(any()));
+        Awaitility.await().atMost(Duration.ofSeconds(15)).untilAsserted(() -> verify(telegramBot, atLeastOnce())
+                .execute(any()));
     }
 
     private KafkaTemplate<String, LinkUpdate> scrapperKafkaTemplate() {

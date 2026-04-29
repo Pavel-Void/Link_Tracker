@@ -1,5 +1,13 @@
 package backend.academy.linktracker.bot;
 
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.atLeast;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.reset;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
 import backend.academy.linktracker.bot.dto.LinkUpdate;
 import backend.academy.linktracker.bot.properties.BotKafkaProperties;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -33,14 +41,6 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.testcontainers.kafka.KafkaContainer;
-
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.atLeast;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.reset;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
 
 @SpringBootTest
 @ActiveProfiles("test")
@@ -85,9 +85,8 @@ class KafkaNotificationIntegrationTest {
 
         kafkaTemplate.send(kafkaProperties.getTopic(), Long.toString(id), update);
 
-        Awaitility.await()
-                .atMost(Duration.ofSeconds(10))
-                .untilAsserted(() -> verify(telegramBot).execute(any()));
+        Awaitility.await().atMost(Duration.ofSeconds(10)).untilAsserted(() -> verify(telegramBot)
+                .execute(any()));
     }
 
     @Test
@@ -99,9 +98,8 @@ class KafkaNotificationIntegrationTest {
         String payload = OBJECT_MAPPER.writeValueAsString(scrapperUpdate);
         sendRawMessage(Long.toString(id), payload);
 
-        Awaitility.await()
-                .atMost(Duration.ofSeconds(10))
-                .untilAsserted(() -> verify(telegramBot).execute(any()));
+        Awaitility.await().atMost(Duration.ofSeconds(10)).untilAsserted(() -> verify(telegramBot)
+                .execute(any()));
     }
 
     @Test
@@ -112,10 +110,9 @@ class KafkaNotificationIntegrationTest {
 
         kafkaTemplate.send(kafkaProperties.getTopic(), Long.toString(id), update);
 
-        Awaitility.await()
-                .atMost(Duration.ofSeconds(15))
-                .untilAsserted(() -> verify(telegramBot, atLeast(kafkaProperties.getMaxAttempts()))
-                        .execute(any()));
+        Awaitility.await().atMost(Duration.ofSeconds(15)).untilAsserted(() -> verify(
+                        telegramBot, atLeast(kafkaProperties.getMaxAttempts()))
+                .execute(any()));
 
         ConsumerRecord<String, byte[]> dlqRecord = awaitDlqRecord(Long.toString(id));
         assertThat(new String(dlqRecord.value(), StandardCharsets.UTF_8)).contains("\"id\":" + id);

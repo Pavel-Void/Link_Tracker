@@ -68,8 +68,8 @@ class OutboxRelaySchedulerTest {
 
         when(repository.claimPendingBatch(anyInt())).thenReturn(List.of(event));
         Mockito.doThrow(new RuntimeException("Kafka unavailable"))
-            .when(publisher)
-            .publish(eq("link-updates"), eq("2"), eq(update));
+                .when(publisher)
+                .publish(eq("link-updates"), eq("2"), eq(update));
 
         scheduler.publishPendingEvents();
 
@@ -88,8 +88,8 @@ class OutboxRelaySchedulerTest {
 
         when(repository.claimPendingBatch(anyInt())).thenReturn(List.of(event));
         Mockito.doThrow(new RuntimeException("Kafka unavailable"))
-            .when(publisher)
-            .publish(eq("link-updates"), eq("3"), eq(update));
+                .when(publisher)
+                .publish(eq("link-updates"), eq("3"), eq(update));
 
         scheduler.publishPendingEvents();
 

@@ -44,5 +44,3 @@ public class BotKafkaProperties {
     @NotBlank
     private String schemaRegistryUrl = "http://localhost:8086";
 }
-
-

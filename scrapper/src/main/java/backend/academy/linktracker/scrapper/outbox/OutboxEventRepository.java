@@ -28,18 +28,16 @@ public class OutboxEventRepository {
                 .update();
     }
 
-    public int requeueStuckInProgress(Duration timeout) {
+    public void requeueStuckInProgress(Duration timeout) {
         OffsetDateTime staleBorder = OffsetDateTime.ofInstant(Instant.now().minus(timeout), ZoneOffset.UTC);
-        return jdbc.sql("""
-                update notification_outbox
-                set status = 'PENDING',
-                    next_attempt_at = now(),
-                    updated_at = now()
-                where status = 'IN_PROGRESS'
-                  and updated_at < :staleBorder
-                """)
-                .param("staleBorder", staleBorder)
-                .update();
+        jdbc.sql("""
+            update notification_outbox
+            set status = 'PENDING',
+                next_attempt_at = now(),
+                updated_at = now()
+            where status = 'IN_PROGRESS'
+              and updated_at < :staleBorder
+            """).param("staleBorder", staleBorder).update();
     }
 
     public List<OutboxEvent> claimPendingBatch(int limit) {
@@ -61,7 +59,7 @@ public class OutboxEventRepository {
                 returning o.id, o.topic, o.message_key, o.payload, o.attempts
                 """)
                 .param("limit", limit)
-                .query((rs, rn) -> new OutboxEvent(
+                .query((rs, ignored) -> new OutboxEvent(
                         rs.getLong("id"),
                         rs.getString("topic"),
                         rs.getString("message_key"),
@@ -77,9 +75,7 @@ public class OutboxEventRepository {
                     sent_at = now(),
                     updated_at = now()
                 where id = :id
-                """)
-                .param("id", id)
-                .update();
+                """).param("id", id).update();
     }
 
     public void markRetry(long id, int attempts, Instant nextAttemptAt, String error) {

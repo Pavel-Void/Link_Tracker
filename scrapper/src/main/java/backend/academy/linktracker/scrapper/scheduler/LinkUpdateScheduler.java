@@ -95,9 +95,7 @@ public class LinkUpdateScheduler {
             }
 
             dispatchService.sendAndMarkChecked(
-                    link.linkId(),
-                    new LinkUpdate(link.linkId(), link.url(), description, chatIds),
-                    Instant.now());
+                    link.linkId(), new LinkUpdate(link.linkId(), link.url(), description, chatIds), Instant.now());
 
         } catch (Exception e) {
             failed.add(new FailedLink(link.linkId(), link.url(), e.getClass().getSimpleName() + ": " + e.getMessage()));

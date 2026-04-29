@@ -32,12 +32,12 @@ public class AvroOutboxEventPublisher implements OutboxEventPublisher {
     }
 
     private GenericRecord toGenericRecord(LinkUpdate update) {
-        GenericRecord record = new GenericData.Record(schema);
-        record.put("id", update.id());
-        record.put("url", update.url());
-        record.put("description", update.description() == null ? "" : update.description());
-        record.put("tgChatIds", update.tgChatIds());
-        return record;
+        GenericRecord avroRecord = new GenericData.Record(schema);
+        avroRecord.put("id", update.id());
+        avroRecord.put("url", update.url());
+        avroRecord.put("description", update.description() == null ? "" : update.description());
+        avroRecord.put("tgChatIds", update.tgChatIds());
+        return avroRecord;
     }
 
     private Schema loadSchema() throws IOException {
@@ -46,6 +46,3 @@ public class AvroOutboxEventPublisher implements OutboxEventPublisher {
         }
     }
 }
-
-
-
