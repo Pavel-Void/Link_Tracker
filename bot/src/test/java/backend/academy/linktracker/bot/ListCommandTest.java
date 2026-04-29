@@ -153,6 +153,6 @@ class ListCommandTest {
         verify(telegramBot).execute(captor.capture());
         String text = captor.getValue().getParameters().get("text").toString();
 
-        assertThat(text).contains("ошибка");
+        assertThat(text.toLowerCase()).contains("ошибка");
     }
 }

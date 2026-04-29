@@ -5,7 +5,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import backend.academy.linktracker.bot.controller.BotUpdateController;
-import com.pengrad.telegrambot.TelegramBot;
+import backend.academy.linktracker.bot.service.LinkUpdateNotificationService;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -25,7 +25,7 @@ class BotUpdateControllerTest {
     private MockMvc mockMvc;
 
     @MockitoBean
-    private TelegramBot telegramBot;
+    private LinkUpdateNotificationService notificationService;
 
     @ParameterizedTest(name = "{index}: ожидаем {1}")
     @MethodSource("postUpdatesCases")

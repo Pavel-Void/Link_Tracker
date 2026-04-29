@@ -1,8 +1,20 @@
+spring:
+  autoconfigure:
+    exclude:
+      - org.springframework.boot.jdbc.autoconfigure.DataSourceAutoConfiguration
+      - org.springframework.boot.jdbc.autoconfigure.DataSourceTransactionManagerAutoConfiguration
+      - org.springframework.boot.hibernate.autoconfigure.HibernateJpaAutoConfiguration
+      - org.springframework.boot.jdbc.autoconfigure.DataSourceInitializationAutoConfiguration
 app:
+  notifications:
+    transport: http
+  kafka:
+    serialization-format: json
   telegram:
-    url: ${wiremock.server.baseUrl}/bot
+    url: ${wiremock.server.baseUrl:http://localhost:8080}/bot
     token: test-token
     update-listener-sleep: 1s
     debug: true
+    polling-enabled: false
   scrapper:
-    base-url: ${wiremock.server.baseUrl}
+    base-url: ${wiremock.server.baseUrl:http://localhost:8080}

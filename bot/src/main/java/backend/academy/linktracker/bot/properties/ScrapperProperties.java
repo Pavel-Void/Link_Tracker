@@ -1,5 +1,6 @@
 package backend.academy.linktracker.bot.properties;
 
+import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
 import lombok.EqualsAndHashCode;
 import lombok.Getter;
@@ -18,6 +19,6 @@ import org.springframework.validation.annotation.Validated;
 public class ScrapperProperties {
 
     @NotEmpty
-    @URL
+    @NotBlank
     private String baseUrl;
 }

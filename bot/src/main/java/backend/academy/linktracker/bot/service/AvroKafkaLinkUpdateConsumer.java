@@ -1,0 +1,106 @@
+package backend.academy.linktracker.bot.service;
+
+import backend.academy.linktracker.bot.dto.LinkUpdate;
+import backend.academy.linktracker.bot.service.exception.LinkUpdateValidationException;
+import java.lang.reflect.Method;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.List;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.apache.avro.generic.GenericRecord;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.kafka.annotation.KafkaListener;
+import org.springframework.messaging.handler.annotation.Payload;
+import org.springframework.stereotype.Component;
+
+@Slf4j
+@Component
+@RequiredArgsConstructor
+@ConditionalOnProperty(prefix = "app.notifications", name = "transport", havingValue = "kafka", matchIfMissing = true)
+@ConditionalOnProperty(prefix = "app.kafka", name = "serialization-format", havingValue = "avro")
+public class AvroKafkaLinkUpdateConsumer {
+
+    private final LinkUpdateProcessor linkUpdateProcessor;
+
+    @KafkaListener(
+            id = "avroLinkUpdatesListener",
+            topics = "${app.kafka.topic}",
+            groupId = "${app.kafka.group-id}",
+            containerFactory = "avroLinkUpdatesKafkaListenerContainerFactory")
+    public void consume(@Payload(required = false) Object payload) {
+        LinkUpdate update = toLinkUpdate(payload);
+        linkUpdateProcessor.process(update);
+        log.atInfo()
+                .addKeyValue("event", "kafka_avro_update_consumed")
+                .addKeyValue("url", update.url())
+                .addKeyValue("chats", update.tgChatIds())
+                .log("Kafka Avro-сообщение обработано");
+    }
+
+    private LinkUpdate toLinkUpdate(Object payload) {
+        if (payload == null) {
+            throw new LinkUpdateValidationException("Пустое сообщение");
+        }
+        try {
+            long id = toLong(field(payload, "id"));
+            String url = toStringValue(field(payload, "url"));
+            Object descriptionValue = field(payload, "description");
+            String description = descriptionValue == null ? null : toStringValue(descriptionValue);
+            List<Long> chatIds = toLongList(field(payload, "tgChatIds"));
+            return new LinkUpdate(id, url, description, chatIds);
+        } catch (RuntimeException e) {
+            throw new LinkUpdateValidationException("Невалидное Avro-сообщение: " + e.getMessage());
+        } catch (Exception e) {
+            throw new LinkUpdateValidationException("Ошибка чтения Avro-сообщения: " + e.getMessage());
+        }
+    }
+
+    private Object field(Object payload, String name) throws Exception {
+        if (payload instanceof GenericRecord record) {
+            return record.get(name);
+        }
+        Method getMethod = payload.getClass().getMethod("get", String.class);
+        return getMethod.invoke(payload, name);
+    }
+
+    private static String toStringValue(Object value) {
+        return value == null ? null : value.toString();
+    }
+
+    private static long toLong(Object value) {
+        if (value instanceof Number number) {
+            return number.longValue();
+        }
+        throw new LinkUpdateValidationException("Поле " + "id" + " должно быть числом");
+    }
+
+    private static List<Long> toLongList(Object value) {
+        if (value == null) {
+            throw new LinkUpdateValidationException("Поле tgChatIds пустое");
+        }
+        if (value instanceof Collection<?> collection) {
+            return mapToLongs(collection);
+        }
+        if (value instanceof Iterable<?> iterable) {
+            List<Object> items = new ArrayList<>();
+            for (Object item : iterable) {
+                items.add(item);
+            }
+            return mapToLongs(items);
+        }
+        throw new LinkUpdateValidationException("Поле tgChatIds должно быть массивом");
+    }
+
+    private static List<Long> mapToLongs(Collection<?> values) {
+        List<Long> result = new ArrayList<>(values.size());
+        for (Object item : values) {
+            if (item instanceof Number number) {
+                result.add(number.longValue());
+            } else {
+                throw new LinkUpdateValidationException("tgChatIds должен содержать числа");
+            }
+        }
+        return result;
+    }
+}

@@ -36,7 +36,7 @@ public class BotKafkaProperties {
     private int partitions = 6;
 
     @Min(1)
-    private short replicationFactor = 3;
+    private short replicationFactor = 1;
 
     @NotBlank
     private String serializationFormat = "json";
@@ -44,3 +44,5 @@ public class BotKafkaProperties {
     @NotBlank
     private String schemaRegistryUrl = "http://localhost:8086";
 }
+
+

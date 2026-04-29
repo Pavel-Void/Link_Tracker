@@ -15,9 +15,7 @@ public class LinkUpdateNotificationService {
     private final TelegramBot telegramBot;
 
     public void dispatch(LinkUpdate update) {
-        if (update.url() == null
-                || update.tgChatIds() == null
-                || update.tgChatIds().isEmpty()) {
+        if (update.url() == null || update.tgChatIds() == null || update.tgChatIds().isEmpty()) {
             throw new IllegalArgumentException("Получено невалидное обновление");
         }
 

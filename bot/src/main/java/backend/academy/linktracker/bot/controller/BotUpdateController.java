@@ -33,6 +33,7 @@ public class BotUpdateController {
             log.atWarn().addKeyValue("event", "update_invalid").log("Получено невалидное обновление");
             return ResponseEntity.badRequest().build();
         }
+
         return ResponseEntity.ok().build();
     }
 }
