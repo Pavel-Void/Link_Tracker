@@ -1,14 +1,12 @@
 package backend.academy.linktracker.scrapper.outbox;
 
 import backend.academy.linktracker.scrapper.dto.LinkUpdate;
-import java.io.IOException;
-import java.io.InputStream;
 import java.util.concurrent.CompletableFuture;
 import org.apache.avro.Schema;
 import org.apache.avro.generic.GenericData;
 import org.apache.avro.generic.GenericRecord;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
-import org.springframework.core.io.ClassPathResource;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.stereotype.Component;
 
@@ -16,14 +14,13 @@ import org.springframework.stereotype.Component;
 @ConditionalOnProperty(prefix = "app.kafka", name = "serialization-format", havingValue = "avro")
 public class AvroOutboxEventPublisher implements OutboxEventPublisher {
 
-    private static final String AVRO_SCHEMA_PATH = "avro/link-update.avsc";
-
     private final KafkaTemplate<String, GenericRecord> avroKafkaTemplate;
     private final Schema schema;
 
-    public AvroOutboxEventPublisher(KafkaTemplate<String, GenericRecord> avroKafkaTemplate) throws IOException {
+    public AvroOutboxEventPublisher(
+            KafkaTemplate<String, GenericRecord> avroKafkaTemplate, @Qualifier("linkUpdateAvroSchema") Schema schema) {
         this.avroKafkaTemplate = avroKafkaTemplate;
-        this.schema = loadSchema();
+        this.schema = schema;
     }
 
     @Override
@@ -38,11 +35,5 @@ public class AvroOutboxEventPublisher implements OutboxEventPublisher {
         avroRecord.put("description", update.description() == null ? "" : update.description());
         avroRecord.put("tgChatIds", update.tgChatIds());
         return avroRecord;
-    }
-
-    private Schema loadSchema() throws IOException {
-        try (InputStream input = new ClassPathResource(AVRO_SCHEMA_PATH).getInputStream()) {
-            return new Schema.Parser().parse(input);
-        }
     }
 }
