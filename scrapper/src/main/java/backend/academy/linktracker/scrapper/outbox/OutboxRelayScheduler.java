@@ -5,6 +5,9 @@ import backend.academy.linktracker.scrapper.properties.OutboxProperties;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.CompletableFuture;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -32,16 +35,35 @@ public class OutboxRelayScheduler {
             return;
         }
 
+        List<BatchDispatch> dispatches = new ArrayList<>(events.size());
         for (var event : events) {
-            processEvent(event);
+            dispatches.add(dispatch(event));
+        }
+
+        CompletableFuture.allOf(
+                        dispatches.stream().map(BatchDispatch::awaitableFuture).toArray(CompletableFuture[]::new))
+                .join();
+        dispatches.forEach(this::completeDispatch);
+    }
+
+    private BatchDispatch dispatch(OutboxEventRepository.OutboxEvent event) {
+        try {
+            LinkUpdate update = objectMapper.readValue(event.payload(), LinkUpdate.class);
+            CompletableFuture<Void> publishFuture =
+                    outboxEventPublisher.publishAsync(event.topic(), event.messageKey(), update);
+            return new BatchDispatch(event, publishFuture, publishFuture.exceptionally(_ -> null));
+        } catch (Exception e) {
+            CompletableFuture<Void> failed = new CompletableFuture<>();
+            failed.completeExceptionally(e);
+            return new BatchDispatch(event, failed, failed.exceptionally(_ -> null));
         }
     }
 
-    private void processEvent(OutboxEventRepository.OutboxEvent event) {
+    private void completeDispatch(BatchDispatch dispatch) {
+        OutboxEventRepository.OutboxEvent event = dispatch.event();
         int nextAttempt = event.attempts() + 1;
         try {
-            LinkUpdate update = objectMapper.readValue(event.payload(), LinkUpdate.class);
-            outboxEventPublisher.publish(event.topic(), event.messageKey(), update);
+            dispatch.publishFuture().join();
             outboxRepository.markSent(event.id());
         } catch (Exception e) {
             if (nextAttempt >= outboxProperties.getMaxAttempts()) {
@@ -64,6 +86,11 @@ public class OutboxRelayScheduler {
                     .log("Не удалось доставить outbox-событие, запланирован повтор");
         }
     }
+
+    private record BatchDispatch(
+            OutboxEventRepository.OutboxEvent event,
+            CompletableFuture<Void> publishFuture,
+            CompletableFuture<Void> awaitableFuture) {}
 
     private String shorten(String text) {
         if (text == null || text.isBlank()) {

@@ -39,6 +39,8 @@ public class KafkaProducerConfiguration {
         config.put(ProducerConfig.KEY_SERIALIZER_CLASS_CONFIG, StringSerializer.class);
         config.put(ProducerConfig.VALUE_SERIALIZER_CLASS_CONFIG, KafkaAvroSerializer.class);
         config.put(ProducerConfig.ACKS_CONFIG, "all");
+        config.put(ProducerConfig.BATCH_SIZE_CONFIG, 32768);
+        config.put(ProducerConfig.LINGER_MS_CONFIG, 20);
         config.put("schema.registry.url", properties.getSchemaRegistryUrl());
         return new DefaultKafkaProducerFactory<>(config);
     }

@@ -130,6 +130,18 @@ class KafkaNotificationIntegrationTest {
         verify(telegramBot, never()).execute(any());
     }
 
+    @Test
+    void validationError_goesDirectlyToDlq() {
+        long id = System.nanoTime();
+        LinkUpdate invalid = new LinkUpdate(id, "https://github.com/acme/repo", "invalid", List.of());
+
+        kafkaTemplate.send(kafkaProperties.getTopic(), Long.toString(id), invalid);
+
+        ConsumerRecord<String, byte[]> dlqRecord = awaitDlqRecord(Long.toString(id));
+        assertThat(new String(dlqRecord.value(), StandardCharsets.UTF_8)).contains("\"tgChatIds\":[]");
+        verify(telegramBot, never()).execute(any());
+    }
+
     private static String decodeIfBase64JsonString(String body) {
         String trimmed = body.trim();
         if (trimmed.length() >= 2 && trimmed.startsWith("\"") && trimmed.endsWith("\"")) {

@@ -3,7 +3,7 @@ package backend.academy.linktracker.scrapper.outbox;
 import backend.academy.linktracker.scrapper.dto.LinkUpdate;
 import java.io.IOException;
 import java.io.InputStream;
-import java.util.concurrent.TimeUnit;
+import java.util.concurrent.CompletableFuture;
 import org.apache.avro.Schema;
 import org.apache.avro.generic.GenericData;
 import org.apache.avro.generic.GenericRecord;
@@ -27,8 +27,8 @@ public class AvroOutboxEventPublisher implements OutboxEventPublisher {
     }
 
     @Override
-    public void publish(String topic, String key, LinkUpdate update) throws Exception {
-        avroKafkaTemplate.send(topic, key, toGenericRecord(update)).get(10, TimeUnit.SECONDS);
+    public CompletableFuture<Void> publishAsync(String topic, String key, LinkUpdate update) {
+        return avroKafkaTemplate.send(topic, key, toGenericRecord(update)).thenApply(ignored -> null);
     }
 
     private GenericRecord toGenericRecord(LinkUpdate update) {

@@ -22,6 +22,7 @@ import org.springframework.stereotype.Component;
 public class AvroKafkaLinkUpdateConsumer {
 
     private final LinkUpdateProcessor linkUpdateProcessor;
+    private final ProcessedUpdatesStore processedUpdatesStore;
 
     @KafkaListener(
             id = "avroLinkUpdatesListener",
@@ -30,7 +31,19 @@ public class AvroKafkaLinkUpdateConsumer {
             containerFactory = "avroLinkUpdatesKafkaListenerContainerFactory")
     public void consume(@Payload(required = false) Object payload) {
         LinkUpdate update = toLinkUpdate(payload);
-        linkUpdateProcessor.process(update);
+        if (!processedUpdatesStore.markProcessingStarted(update.id())) {
+            log.atInfo()
+                    .addKeyValue("event", "kafka_avro_update_skipped_duplicate")
+                    .addKeyValue("updateId", update.id())
+                    .log("Повторное Avro Kafka-сообщение пропущено");
+            return;
+        }
+        try {
+            linkUpdateProcessor.process(update);
+        } catch (RuntimeException e) {
+            processedUpdatesStore.forget(update.id());
+            throw e;
+        }
         log.atInfo()
                 .addKeyValue("event", "kafka_avro_update_consumed")
                 .addKeyValue("url", update.url())

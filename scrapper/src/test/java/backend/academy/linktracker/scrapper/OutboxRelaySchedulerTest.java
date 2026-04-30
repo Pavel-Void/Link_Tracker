@@ -14,6 +14,8 @@ import backend.academy.linktracker.scrapper.properties.OutboxProperties;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.time.Duration;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
+import org.awaitility.Awaitility;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -37,6 +39,8 @@ class OutboxRelaySchedulerTest {
         properties.setRetryBackoffMs(1000);
         properties.setRequeueInProgressAfterSeconds(300);
         objectMapper = new ObjectMapper();
+        when(publisher.publishAsync(Mockito.anyString(), Mockito.anyString(), Mockito.any()))
+                .thenReturn(CompletableFuture.completedFuture(null));
 
         scheduler = new OutboxRelayScheduler(repository, publisher, properties, objectMapper);
     }
@@ -54,7 +58,7 @@ class OutboxRelaySchedulerTest {
         scheduler.publishPendingEvents();
 
         verify(repository).requeueStuckInProgress(Duration.ofSeconds(300));
-        verify(publisher).publish(eq("link-updates"), eq("1"), eq(update));
+        verify(publisher).publishAsync(eq("link-updates"), eq("1"), eq(update));
         verify(repository).markSent(10L);
     }
 
@@ -67,9 +71,8 @@ class OutboxRelaySchedulerTest {
         var event = new OutboxEventRepository.OutboxEvent(20L, "link-updates", "2", payload, 0);
 
         when(repository.claimPendingBatch(anyInt())).thenReturn(List.of(event));
-        Mockito.doThrow(new RuntimeException("Kafka unavailable"))
-                .when(publisher)
-                .publish(eq("link-updates"), eq("2"), eq(update));
+        when(publisher.publishAsync(eq("link-updates"), eq("2"), eq(update)))
+                .thenReturn(CompletableFuture.failedFuture(new RuntimeException("Kafka unavailable")));
 
         scheduler.publishPendingEvents();
 
@@ -87,9 +90,8 @@ class OutboxRelaySchedulerTest {
         var event = new OutboxEventRepository.OutboxEvent(30L, "link-updates", "3", payload, 2);
 
         when(repository.claimPendingBatch(anyInt())).thenReturn(List.of(event));
-        Mockito.doThrow(new RuntimeException("Kafka unavailable"))
-                .when(publisher)
-                .publish(eq("link-updates"), eq("3"), eq(update));
+        when(publisher.publishAsync(eq("link-updates"), eq("3"), eq(update)))
+                .thenReturn(CompletableFuture.failedFuture(new RuntimeException("Kafka unavailable")));
 
         scheduler.publishPendingEvents();
 
@@ -106,5 +108,39 @@ class OutboxRelaySchedulerTest {
         scheduler.publishPendingEvents();
 
         verify(repository).markDead(eq(40L), eq(3), Mockito.anyString());
+    }
+
+    @Test
+    @DisplayName("Outbox relay: запускает отправку батчем (асинхронно) для всех событий")
+    void publishPendingEvents_batchDispatchesAllEventsBeforeCompletion() throws Exception {
+        LinkUpdate first = new LinkUpdate(11L, "https://github.com/acme/repo-1", "a", List.of(100L));
+        LinkUpdate second = new LinkUpdate(12L, "https://github.com/acme/repo-2", "b", List.of(100L));
+        var event1 = new OutboxEventRepository.OutboxEvent(
+                101L, "link-updates", "11", objectMapper.writeValueAsString(first), 0);
+        var event2 = new OutboxEventRepository.OutboxEvent(
+                102L, "link-updates", "12", objectMapper.writeValueAsString(second), 0);
+        var firstFuture = new CompletableFuture<Void>();
+        var secondFuture = new CompletableFuture<Void>();
+
+        when(repository.claimPendingBatch(anyInt())).thenReturn(List.of(event1, event2));
+        when(publisher.publishAsync(eq("link-updates"), eq("11"), eq(first))).thenReturn(firstFuture);
+        when(publisher.publishAsync(eq("link-updates"), eq("12"), eq(second))).thenReturn(secondFuture);
+
+        Thread schedulerThread = new Thread(scheduler::publishPendingEvents);
+        schedulerThread.start();
+
+        Awaitility.await().atMost(Duration.ofSeconds(5)).untilAsserted(() -> {
+            verify(publisher).publishAsync(eq("link-updates"), eq("11"), eq(first));
+            verify(publisher).publishAsync(eq("link-updates"), eq("12"), eq(second));
+        });
+        verify(repository, Mockito.never()).markSent(101L);
+        verify(repository, Mockito.never()).markSent(102L);
+
+        firstFuture.complete(null);
+        secondFuture.complete(null);
+        schedulerThread.join();
+
+        verify(repository).markSent(101L);
+        verify(repository).markSent(102L);
     }
 }

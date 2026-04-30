@@ -12,6 +12,8 @@ spring:
       key-serializer: org.apache.kafka.common.serialization.StringSerializer
       value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
       acks: all
+      batch-size: 32768
+      linger-ms: 20
       properties:
         spring.json.add.type.headers: false
   datasource:

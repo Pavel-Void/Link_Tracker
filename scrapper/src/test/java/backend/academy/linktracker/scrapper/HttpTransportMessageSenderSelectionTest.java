@@ -1,0 +1,25 @@
+package backend.academy.linktracker.scrapper;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import backend.academy.linktracker.scrapper.sender.HttpMessageSender;
+import backend.academy.linktracker.scrapper.sender.MessageSender;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.TestPropertySource;
+
+@SpringBootTest
+@ActiveProfiles("test")
+@TestPropertySource(properties = {"app.notifications.transport=http", "spring.scheduling.enabled=false"})
+class HttpTransportMessageSenderSelectionTest {
+
+    @Autowired
+    private MessageSender messageSender;
+
+    @Test
+    void whenHttpTransportEnabled_usesHttpMessageSender() {
+        assertThat(messageSender).isInstanceOf(HttpMessageSender.class);
+    }
+}
