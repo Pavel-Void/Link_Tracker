@@ -4,11 +4,11 @@ import backend.academy.linktracker.scrapper.dto.AddLinkRequest;
 import backend.academy.linktracker.scrapper.dto.LinkResponse;
 import backend.academy.linktracker.scrapper.dto.ListLinksResponse;
 import backend.academy.linktracker.scrapper.dto.RemoveLinkRequest;
+import backend.academy.linktracker.scrapper.exception.ChatNotFoundException;
 import backend.academy.linktracker.scrapper.service.ChatService;
 import backend.academy.linktracker.scrapper.service.LinkService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -17,7 +17,6 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
-import org.springframework.web.server.ResponseStatusException;
 
 @Slf4j
 @RestController
@@ -51,7 +50,7 @@ public class LinksController {
                     .addKeyValue(CHAT_ID, chatId)
                     .addKeyValue(LINK, request.link())
                     .log("Попытка добавить ссылку в незарегистрированный чат");
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Чат не существует");
+            throw new ChatNotFoundException("Чат не существует");
         }
         log.atInfo()
                 .addKeyValue(EVENT, "add_link")
@@ -70,7 +69,7 @@ public class LinksController {
                     .addKeyValue(CHAT_ID, chatId)
                     .addKeyValue(LINK, request.link())
                     .log("Попытка удалить ссылку из незарегистрированного чата");
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Чат не существует");
+            throw new ChatNotFoundException("Чат не существует");
         }
         log.atInfo()
                 .addKeyValue(EVENT, "remove_link")

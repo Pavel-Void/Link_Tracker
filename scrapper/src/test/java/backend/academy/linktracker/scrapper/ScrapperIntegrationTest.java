@@ -7,13 +7,9 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import backend.academy.linktracker.scrapper.repository.LinkRepository;
-import backend.academy.linktracker.scrapper.service.ChatService;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
@@ -21,20 +17,13 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.wiremock.spring.EnableWireMock;
 
-@SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
 @EnableWireMock
-class ScrapperIntegrationTest {
+class ScrapperIntegrationTest extends IntegrationTestBase {
 
     @Autowired
     private MockMvc mockMvc;
-
-    @Autowired
-    private ChatService chatService;
-
-    @Autowired
-    private LinkRepository linkRepository;
 
     @MockitoBean
     private backend.academy.linktracker.scrapper.client.GithubClient githubClient;
@@ -44,25 +33,6 @@ class ScrapperIntegrationTest {
 
     @MockitoBean
     private backend.academy.linktracker.scrapper.client.BotClient botClient;
-
-    @BeforeEach
-    void resetState() {
-        try {
-            var field = chatService.getClass().getDeclaredField("registeredChats");
-            field.setAccessible(true);
-            ((java.util.Set<?>) field.get(chatService)).clear();
-
-            var linksField = linkRepository.getClass().getDeclaredField("links");
-            linksField.setAccessible(true);
-            ((java.util.Map<?, ?>) linksField.get(linkRepository)).clear();
-
-            var seqField = linkRepository.getClass().getDeclaredField("idSequence");
-            seqField.setAccessible(true);
-            ((java.util.concurrent.atomic.AtomicLong) seqField.get(linkRepository)).set(1);
-        } catch (Exception e) {
-            throw new RuntimeException("Не удалось сбросить состояние хранилищ", e);
-        }
-    }
 
     @Test
     @DisplayName("3.1: Регистрация чата → добавление ссылки → получение списка содержит ссылку")

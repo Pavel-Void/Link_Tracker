@@ -7,7 +7,11 @@ app:
     base-url: ${wiremock.server.baseUrl}
     token: test-github-token
   bot:
-    base-url: ${wiremock.server.baseUrl}
+    base-url: ${wiremock.server.baseUrl:http://localhost:8080}
   scheduler:
     interval: 999999999
+
+spring:
+  scheduling:
+    enabled: false
 
