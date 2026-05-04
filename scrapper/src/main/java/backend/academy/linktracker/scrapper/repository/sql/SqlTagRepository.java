@@ -7,6 +7,8 @@ import org.springframework.stereotype.Repository;
 @Repository
 public class SqlTagRepository {
 
+    public record LinkTagRow(long linkId, String tagName) {}
+
     private final JdbcClient jdbc;
 
     public SqlTagRepository(JdbcClient jdbc) {
@@ -43,6 +45,19 @@ public class SqlTagRepository {
                 .param("c", chatId)
                 .param("l", linkId)
                 .query(String.class)
+                .list();
+    }
+
+    public List<LinkTagRow> findTagsByChatId(long chatId) {
+        return jdbc.sql("""
+            select st.link_id, t.name
+            from subscription_tags st
+            join tags t on t.id = st.tag_id
+            where st.chat_id = :c
+            order by st.link_id, t.name
+            """)
+                .param("c", chatId)
+                .query((rs, rn) -> new LinkTagRow(rs.getLong("link_id"), rs.getString("name")))
                 .list();
     }
 }

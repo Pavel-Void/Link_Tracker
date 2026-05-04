@@ -5,20 +5,17 @@ import backend.academy.linktracker.scrapper.repository.sql.SqlSubscriptionReposi
 import backend.academy.linktracker.scrapper.scheduler.LinkUpdateUseCase;
 import java.time.Instant;
 import java.util.List;
+import lombok.RequiredArgsConstructor;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 
 @Component
+@RequiredArgsConstructor
 @ConditionalOnProperty(prefix = "app.database", name = "access-type", havingValue = "SQL", matchIfMissing = true)
 public class SqlLinkUpdateUseCase implements LinkUpdateUseCase {
 
     private final SqlLinkRepository linkRepo;
     private final SqlSubscriptionRepository subRepo;
-
-    public SqlLinkUpdateUseCase(SqlLinkRepository linkRepo, SqlSubscriptionRepository subRepo) {
-        this.linkRepo = linkRepo;
-        this.subRepo = subRepo;
-    }
 
     @Override
     public List<LinkToCheck> findLinksToCheck(int limit) {
