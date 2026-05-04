@@ -5,22 +5,19 @@ import backend.academy.linktracker.scrapper.repository.orm.SubscriptionJpaReposi
 import backend.academy.linktracker.scrapper.scheduler.LinkUpdateUseCase;
 import java.time.Instant;
 import java.util.List;
+import lombok.RequiredArgsConstructor;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Component;
 
 @Component
+@RequiredArgsConstructor
 @ConditionalOnProperty(prefix = "app.database", name = "access-type", havingValue = "ORM")
 public class OrmLinkUpdateUseCase implements LinkUpdateUseCase {
 
     private final LinkJpaRepository linkRepo;
     private final SubscriptionJpaRepository subRepo;
-
-    public OrmLinkUpdateUseCase(LinkJpaRepository linkRepo, SubscriptionJpaRepository subRepo) {
-        this.linkRepo = linkRepo;
-        this.subRepo = subRepo;
-    }
 
     @Override
     public List<LinkToCheck> findLinksToCheck(int limit) {
