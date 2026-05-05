@@ -13,7 +13,7 @@ import org.springframework.test.context.TestPropertySource;
 @SpringBootTest
 @ActiveProfiles("test")
 @TestPropertySource(properties = {"app.notifications.transport=http", "spring.scheduling.enabled=false"})
-class HttpTransportMessageSenderSelectionTest {
+class HttpTransportMessageSenderSelectionTest extends IntegrationTestBase {
 
     @Autowired
     private MessageSender messageSender;
