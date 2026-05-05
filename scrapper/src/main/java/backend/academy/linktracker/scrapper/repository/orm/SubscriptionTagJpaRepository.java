@@ -16,4 +16,13 @@ public interface SubscriptionTagJpaRepository extends JpaRepository<Subscription
        order by t.name
        """)
     List<String> findTagNames(long chatId, long linkId);
+
+    @Query("""
+       select st.id.linkId, t.name
+       from SubscriptionTagEntity st
+       join TagEntity t on t.id = st.id.tagId
+       where st.id.chatId = :chatId
+       order by st.id.linkId, t.name
+       """)
+    List<Object[]> findTagNamesByChatId(long chatId);
 }
