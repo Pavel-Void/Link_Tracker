@@ -16,6 +16,8 @@ import java.util.List;
 import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -31,6 +33,7 @@ public class OrmLinkService implements LinkService {
     private final SubscriptionTagJpaRepository subTagRepo;
 
     @Override
+    @Cacheable(value = "links", key = "#chatId")
     public ListLinksResponse getLinks(long chatId) {
         var subs = subRepo.findAllByChatId(chatId);
 
@@ -53,6 +56,7 @@ public class OrmLinkService implements LinkService {
 
     @Override
     @Transactional
+    @CacheEvict(value = "links", key = "#chatId")
     public LinkResponse addLink(long chatId, AddLinkRequest request) {
         ChatEntity chat = chatRepo.findById(chatId).orElseThrow(() -> new ChatNotFoundException("Чат не существует"));
 
@@ -79,6 +83,7 @@ public class OrmLinkService implements LinkService {
 
     @Override
     @Transactional
+    @CacheEvict(value = "links", key = "#chatId")
     public LinkResponse removeLink(long chatId, RemoveLinkRequest request) {
         LinkEntity link =
                 linkRepo.findByUrl(request.link()).orElseThrow(() -> new LinkNotFoundException("Ссылка не найдена"));

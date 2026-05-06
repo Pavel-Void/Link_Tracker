@@ -13,6 +13,8 @@ import backend.academy.linktracker.scrapper.service.LinkService;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -26,6 +28,7 @@ public class SqlLinkService implements LinkService {
     private final SqlTagRepository tagRepo;
 
     @Override
+    @Cacheable(value = "links", key = "#chatId")
     public ListLinksResponse getLinks(long chatId) {
         var links = subRepo.findLinksByChatId(chatId).stream()
                 .map(link -> {
@@ -38,6 +41,7 @@ public class SqlLinkService implements LinkService {
 
     @Override
     @Transactional
+    @CacheEvict(value = "links", key = "#chatId")
     public LinkResponse addLink(long chatId, AddLinkRequest request) {
         long linkId = linkRepo.ensureLink(request.link());
 
@@ -60,6 +64,7 @@ public class SqlLinkService implements LinkService {
 
     @Override
     @Transactional
+    @CacheEvict(value = "links", key = "#chatId")
     public LinkResponse removeLink(long chatId, RemoveLinkRequest request) {
         int deleted = subRepo.deleteByChatIdAndUrl(chatId, request.link());
         if (deleted == 0) {
