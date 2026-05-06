@@ -21,12 +21,24 @@ spring:
     username: ${DB_USER:link_tracker}
     password: ${DB_PASSWORD:link_tracker}
     driver-class-name: org.postgresql.Driver
+  cache:
+    type: redis
+  data:
+    redis:
+      cluster:
+        nodes:
+          - ${VALKEY_NODE_1:127.0.0.1:7001}
+          - ${VALKEY_NODE_2:127.0.0.1:7002}
+          - ${VALKEY_NODE_3:127.0.0.1:7003}
 
   jpa:
     hibernate:
       ddl-auto: validate
 
 app:
+  cache:
+    ttl: ${APP_CACHE_TTL_MS:300000} # TTL в миллисекундах
+
   notifications:
     transport: ${APP_NOTIFICATIONS_TRANSPORT:kafka} # kafka | http
 

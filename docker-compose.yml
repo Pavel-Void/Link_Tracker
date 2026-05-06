@@ -14,7 +14,7 @@ services:
     ports:
       - "5432:5432"
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U link_tracker -d link_tracker"]
+      test: [ "CMD-SHELL", "pg_isready -U link_tracker -d link_tracker" ]
       interval: 5s
       timeout: 3s
       retries: 20
@@ -22,7 +22,7 @@ services:
   liquibase:
     image: liquibase/liquibase:4.29
     container_name: link-tracker-liquibase
-    profiles: ["migrate"]
+    profiles: [ "migrate" ]
     depends_on:
       postgres:
         condition: service_healthy
@@ -115,7 +115,7 @@ services:
       - kafka-1
       - kafka-2
       - kafka-3
-    entrypoint: ["/bin/sh", "-c"]
+    entrypoint: [ "/bin/sh", "-c" ]
     command: >
       "
       sleep 20 &&
@@ -135,5 +135,58 @@ services:
       KAFKA_CLUSTERS_0_NAME: link-tracker-cluster
       KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: kafka-1:9092,kafka-2:9092,kafka-3:9092
 
+  # --- Valkey Cluster ---
+  valkey-1:
+    image: valkey/valkey:7.2.5
+    container_name: link-tracker-valkey-1
+    ports:
+      - "7001:7001"
+    command: valkey-server --port 7001 --cluster-enabled yes --cluster-config-file nodes.conf --cluster-node-timeout 5000 --appendonly yes
+    volumes:
+      - valkey-1-data:/data
+
+  valkey-2:
+    image: valkey/valkey:7.2.5
+    container_name: link-tracker-valkey-2
+    ports:
+      - "7002:7002"
+    command: valkey-server --port 7002 --cluster-enabled yes --cluster-config-file nodes.conf --cluster-node-timeout 5000 --appendonly yes
+    volumes:
+      - valkey-2-data:/data
+
+  valkey-3:
+    image: valkey/valkey:7.2.5
+    container_name: link-tracker-valkey-3
+    ports:
+      - "7003:7003"
+    command: valkey-server --port 7003 --cluster-enabled yes --cluster-config-file nodes.conf --cluster-node-timeout 5000 --appendonly yes
+    volumes:
+      - valkey-3-data:/data
+
+  valkey-init:
+    image: valkey/valkey:7.2.5
+    container_name: link-tracker-valkey-init
+    depends_on:
+      - valkey-1
+      - valkey-2
+      - valkey-3
+    command: >
+      sh -c "
+        sleep 5 &&
+        valkey-cli --cluster create valkey-1:7001 valkey-2:7002 valkey-3:7003 --cluster-replicas 0 --cluster-yes
+      "
+
+  redis-insight:
+    image: redislabs/redisinsight:latest
+    container_name: link-tracker-redis-insight
+    ports:
+      - "8001:8001"
+    volumes:
+      - redisinsight-data:/db
+
 volumes:
   link-tracker-postgres-data:
+  valkey-1-data:
+  valkey-2-data:
+  valkey-3-data:
+  redisinsight-data:

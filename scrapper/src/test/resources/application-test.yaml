@@ -1,4 +1,6 @@
 app:
+  cache:
+    ttl: 1500
   notifications:
     transport: http
   kafka:
@@ -21,3 +23,11 @@ app:
 spring:
   scheduling:
     enabled: false
+  cache:
+    type: redis
+  data:
+    redis:
+      cluster:
+        nodes: [ ]
+      host: ${VALKEY_HOST:localhost}
+      port: ${VALKEY_PORT:6379}
