@@ -7,6 +7,7 @@ import backend.academy.linktracker.scrapper.dto.RemoveLinkRequest;
 import backend.academy.linktracker.scrapper.exception.ChatNotFoundException;
 import backend.academy.linktracker.scrapper.service.ChatService;
 import backend.academy.linktracker.scrapper.service.LinkService;
+import backend.academy.linktracker.scrapper.service.cache.LinksCacheService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ResponseEntity;
@@ -31,51 +32,72 @@ public class LinksController {
 
     private final LinkService linkService;
     private final ChatService chatService;
+    private final LinksCacheService linksCacheService;
 
     @GetMapping
     public ResponseEntity<ListLinksResponse> getLinks(@RequestHeader(TG_CHAT_ID_HEADER) long chatId) {
         log.atInfo()
-                .addKeyValue(EVENT, "get_links")
-                .addKeyValue(CHAT_ID, chatId)
-                .log("Получение списка ссылок");
-        return ResponseEntity.ok(linkService.getLinks(chatId));
+            .addKeyValue(EVENT, "get_links")
+            .addKeyValue(CHAT_ID, chatId)
+            .log("Получение списка ссылок");
+
+        ListLinksResponse cachedResponse = linksCacheService.getFromCache(chatId);
+        if (cachedResponse != null) {
+            return ResponseEntity.ok(cachedResponse);
+        }
+
+        ListLinksResponse response = linkService.getLinks(chatId);
+
+        linksCacheService.putInCache(chatId, response);
+
+        return ResponseEntity.ok(response);
     }
 
     @PostMapping
     public ResponseEntity<LinkResponse> addLink(
-            @RequestHeader(TG_CHAT_ID_HEADER) long chatId, @RequestBody AddLinkRequest request) {
+        @RequestHeader(TG_CHAT_ID_HEADER) long chatId, @RequestBody AddLinkRequest request) {
         if (!chatService.isRegistered(chatId)) {
             log.atWarn()
-                    .addKeyValue(EVENT, "add_link_chat_not_found")
-                    .addKeyValue(CHAT_ID, chatId)
-                    .addKeyValue(LINK, request.link())
-                    .log("Попытка добавить ссылку в незарегистрированный чат");
+                .addKeyValue(EVENT, "add_link_chat_not_found")
+                .addKeyValue(CHAT_ID, chatId)
+                .addKeyValue(LINK, request.link())
+                .log("Попытка добавить ссылку в незарегистрированный чат");
             throw new ChatNotFoundException("Чат не существует");
         }
         log.atInfo()
-                .addKeyValue(EVENT, "add_link")
-                .addKeyValue(CHAT_ID, chatId)
-                .addKeyValue(LINK, request.link())
-                .log("Добавление ссылки");
-        return ResponseEntity.ok(linkService.addLink(chatId, request));
+            .addKeyValue(EVENT, "add_link")
+            .addKeyValue(CHAT_ID, chatId)
+            .addKeyValue(LINK, request.link())
+            .log("Добавление ссылки");
+
+        LinkResponse response = linkService.addLink(chatId, request);
+
+        linksCacheService.invalidateCache(chatId);
+
+        return ResponseEntity.ok(response);
     }
 
     @DeleteMapping
     public ResponseEntity<LinkResponse> removeLink(
-            @RequestHeader(TG_CHAT_ID_HEADER) long chatId, @RequestBody RemoveLinkRequest request) {
+        @RequestHeader(TG_CHAT_ID_HEADER) long chatId, @RequestBody RemoveLinkRequest request) {
         if (!chatService.isRegistered(chatId)) {
             log.atWarn()
-                    .addKeyValue(EVENT, "remove_link_chat_not_found")
-                    .addKeyValue(CHAT_ID, chatId)
-                    .addKeyValue(LINK, request.link())
-                    .log("Попытка удалить ссылку из незарегистрированного чата");
+                .addKeyValue(EVENT, "remove_link_chat_not_found")
+                .addKeyValue(CHAT_ID, chatId)
+                .addKeyValue(LINK, request.link())
+                .log("Попытка удалить ссылку из незарегистрированного чата");
             throw new ChatNotFoundException("Чат не существует");
         }
         log.atInfo()
-                .addKeyValue(EVENT, "remove_link")
-                .addKeyValue(CHAT_ID, chatId)
-                .addKeyValue(LINK, request.link())
-                .log("Удаление ссылки");
-        return ResponseEntity.ok(linkService.removeLink(chatId, request));
+            .addKeyValue(EVENT, "remove_link")
+            .addKeyValue(CHAT_ID, chatId)
+            .addKeyValue(LINK, request.link())
+            .log("Удаление ссылки");
+
+        LinkResponse response = linkService.removeLink(chatId, request);
+
+        linksCacheService.invalidateCache(chatId);
+
+        return ResponseEntity.ok(response);
     }
 }

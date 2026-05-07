@@ -1,6 +1,4 @@
 app:
-  cache:
-    ttl: 1500
   notifications:
     transport: http
   kafka:
@@ -19,15 +17,16 @@ app:
     batch-size: 100
     parallelism: 1
     report-chat-id: 0
+  cache:
+    ttl: 60000  # 1 минута для тестов
+    enabled: true
+  database:
+    access-type: SQL
 
 spring:
   scheduling:
     enabled: false
-  cache:
-    type: redis
   data:
     redis:
-      cluster:
-        nodes: [ ]
-      host: ${VALKEY_HOST:localhost}
-      port: ${VALKEY_PORT:6379}
+      host: localhost
+      port: 6379

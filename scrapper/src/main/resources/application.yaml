@@ -37,7 +37,8 @@ spring:
 
 app:
   cache:
-    ttl: ${APP_CACHE_TTL_MS:300000} # TTL в миллисекундах
+    ttl: ${APP_CACHE_TTL_MS:300000} # TTL в миллисекундах (5 минут по умолчанию)
+    enabled: ${APP_CACHE_ENABLED:true}
 
   notifications:
     transport: ${APP_NOTIFICATIONS_TRANSPORT:kafka} # kafka | http
