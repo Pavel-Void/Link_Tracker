@@ -25,11 +25,8 @@ spring:
     type: redis
   data:
     redis:
-      cluster:
-        nodes:
-          - ${VALKEY_NODE_1:127.0.0.1:7001}
-          - ${VALKEY_NODE_2:127.0.0.1:7002}
-          - ${VALKEY_NODE_3:127.0.0.1:7003}
+      host: ${VALKEY_HOST:localhost}
+      port: ${VALKEY_PORT:6379}
 
   jpa:
     hibernate:
@@ -37,7 +34,7 @@ spring:
 
 app:
   cache:
-    ttl: ${APP_CACHE_TTL_MS:300000} # TTL в миллисекундах
+    ttl: ${APP_CACHE_TTL_MS:300000}
 
   notifications:
     transport: ${APP_NOTIFICATIONS_TRANSPORT:kafka} # kafka | http

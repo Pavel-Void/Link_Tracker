@@ -24,10 +24,8 @@ spring:
   scheduling:
     enabled: false
   cache:
-    type: redis
+    type: simple
   data:
     redis:
-      cluster:
-        nodes: [ ]
       host: ${VALKEY_HOST:localhost}
       port: ${VALKEY_PORT:6379}
