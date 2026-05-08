@@ -52,6 +52,7 @@
         <commons-lang.version>3.20.0</commons-lang.version>
         <commons-text.version>1.15.0</commons-text.version>
         <confluent.version>8.1.0</confluent.version>
+        <caffeine.version>3.1.1</caffeine.version>
         <datafaker.version>2.5.2</datafaker.version>
         <grpc.version>1.77.1</grpc.version>
         <guava.version>33.5.0-jre</guava.version>
@@ -193,6 +194,11 @@
                 <groupId>io.confluent</groupId>
                 <artifactId>kafka-avro-serializer</artifactId>
                 <version>${confluent.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.github.ben-manes.caffeine</groupId>
+                <artifactId>caffeine</artifactId>
+                <version>${caffeine.version}</version>
             </dependency>
         </dependencies>
     </dependencyManagement>

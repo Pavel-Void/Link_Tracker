@@ -1,6 +1,42 @@
+server:
+  port: 8081
+
+spring:
+  cache:
+    type: redis
+  data:
+    redis:
+      timeout: 2000ms
+      client-type: lettuce
+
+  jpa:
+    hibernate:
+      ddl-auto: validate
+
+  scheduling:
+    enabled: false
+
 app:
+  cache:
+    ttl: 300000
+    enabled: true
+    l1:
+      enabled: true
+      ttl-minutes: 1
+      max-size: 100
+    l2:
+      enabled: true
+      ttl-minutes: 2
+    client-tracking:
+      enabled: true
+      prefix: "userLinks::"
+
   notifications:
     transport: http
+
+  database:
+    access-type: SQL
+
   kafka:
     serialization-format: json
   stackoverflow:
@@ -17,16 +53,4 @@ app:
     batch-size: 100
     parallelism: 1
     report-chat-id: 0
-  cache:
-    ttl: 60000  # 1 минута для тестов
-    enabled: true
-  database:
-    access-type: SQL
 
-spring:
-  scheduling:
-    enabled: false
-  data:
-    redis:
-      host: localhost
-      port: 6379

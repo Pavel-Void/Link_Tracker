@@ -135,46 +135,48 @@ services:
       KAFKA_CLUSTERS_0_NAME: link-tracker-cluster
       KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: kafka-1:9092,kafka-2:9092,kafka-3:9092
 
-  # --- Valkey Cluster ---
-  valkey-1:
+    # --- Valkey Master-Replica Cluster ---
+  valkey-master:
     image: valkey/valkey:7.2.5
-    container_name: link-tracker-valkey-1
+    container_name: link-tracker-valkey-master
     ports:
-      - "7001:7001"
-    command: valkey-server --port 7001 --cluster-enabled yes --cluster-config-file nodes.conf --cluster-node-timeout 5000 --appendonly yes
+      - "6379:6379"
+    command: valkey-server --appendonly yes --port 6379
     volumes:
-      - valkey-1-data:/data
+      - valkey-master-data:/data
+    healthcheck:
+      test: [ "CMD", "valkey-cli", "ping" ]
+      interval: 5s
+      timeout: 3s
+      retries: 10
 
-  valkey-2:
+  valkey-replica-1:
     image: valkey/valkey:7.2.5
-    container_name: link-tracker-valkey-2
+    container_name: link-tracker-valkey-replica-1
     ports:
-      - "7002:7002"
-    command: valkey-server --port 7002 --cluster-enabled yes --cluster-config-file nodes.conf --cluster-node-timeout 5000 --appendonly yes
+      - "6380:6380"
+    command: valkey-server --appendonly yes --port 6380 --slaveof valkey-master 6379
     volumes:
-      - valkey-2-data:/data
-
-  valkey-3:
-    image: valkey/valkey:7.2.5
-    container_name: link-tracker-valkey-3
-    ports:
-      - "7003:7003"
-    command: valkey-server --port 7003 --cluster-enabled yes --cluster-config-file nodes.conf --cluster-node-timeout 5000 --appendonly yes
-    volumes:
-      - valkey-3-data:/data
-
-  valkey-init:
-    image: valkey/valkey:7.2.5
-    container_name: link-tracker-valkey-init
+      - valkey-replica-1-data:/data
     depends_on:
-      - valkey-1
-      - valkey-2
-      - valkey-3
-    command: >
-      sh -c "
-        sleep 5 &&
-        valkey-cli --cluster create valkey-1:7001 valkey-2:7002 valkey-3:7003 --cluster-replicas 0 --cluster-yes
-      "
+      valkey-master:
+        condition: service_healthy
+    environment:
+      - VALKEY_REPLCONF=1
+
+  valkey-replica-2:
+    image: valkey/valkey:7.2.5
+    container_name: link-tracker-valkey-replica-2
+    ports:
+      - "6381:6381"
+    command: valkey-server --appendonly yes --port 6381 --slaveof valkey-master 6379
+    volumes:
+      - valkey-replica-2-data:/data
+    depends_on:
+      valkey-master:
+        condition: service_healthy
+    environment:
+      - VALKEY_REPLCONF=1
 
   redis-insight:
     image: redislabs/redisinsight:latest
@@ -183,10 +185,12 @@ services:
       - "8001:8001"
     volumes:
       - redisinsight-data:/db
+    depends_on:
+      - valkey-master
 
 volumes:
   link-tracker-postgres-data:
-  valkey-1-data:
-  valkey-2-data:
-  valkey-3-data:
+  valkey-master-data:
+  valkey-replica-1-data:
+  valkey-replica-2-data:
   redisinsight-data:

@@ -21,15 +21,25 @@ spring:
     username: ${DB_USER:link_tracker}
     password: ${DB_PASSWORD:link_tracker}
     driver-class-name: org.postgresql.Driver
+  liquibase:
+    enabled: true
+    change-log: classpath:migrations/changelog.xml
+
   cache:
     type: redis
   data:
     redis:
-      cluster:
-        nodes:
-          - ${VALKEY_NODE_1:127.0.0.1:7001}
-          - ${VALKEY_NODE_2:127.0.0.1:7002}
-          - ${VALKEY_NODE_3:127.0.0.1:7003}
+      host: ${VALKEY_HOST:localhost}
+      port: ${VALKEY_PORT:6379}
+      timeout: ${VALKEY_TIMEOUT:2000ms}
+      client-type: lettuce
+      lettuce:
+        pool:
+          max-active: 8
+          max-idle: 8
+          min-idle: 0
+          max-wait: -1ms
+        shutdown-timeout: 200ms
 
   jpa:
     hibernate:
@@ -37,17 +47,28 @@ spring:
 
 app:
   cache:
-    ttl: ${APP_CACHE_TTL_MS:300000} # TTL в миллисекундах (5 минут по умолчанию)
+    ttl: ${APP_CACHE_TTL_MS:300000}
     enabled: ${APP_CACHE_ENABLED:true}
+    # Двухуровневое кэширование
+    l1:
+      enabled: ${APP_CACHE_L1_ENABLED:true}
+      ttl-minutes: ${APP_CACHE_L1_TTL_MINUTES:5}
+      max-size: ${APP_CACHE_L1_MAX_SIZE:1000}
+    l2:
+      enabled: ${APP_CACHE_L2_ENABLED:true}
+      ttl-minutes: ${APP_CACHE_L2_TTL_MINUTES:10}
+    client-tracking:
+      enabled: ${APP_CACHE_CLIENT_TRACKING_ENABLED:true}
+      prefix: ${APP_CACHE_CLIENT_TRACKING_PREFIX:userLinks::}
 
   notifications:
-    transport: ${APP_NOTIFICATIONS_TRANSPORT:kafka} # kafka | http
+    transport: ${APP_NOTIFICATIONS_TRANSPORT:kafka}
 
   kafka:
     topic: ${APP_KAFKA_TOPIC:link-updates}
     partitions: ${APP_KAFKA_TOPIC_PARTITIONS:6}
     replication-factor: ${APP_KAFKA_TOPIC_REPLICATION_FACTOR:3}
-    serialization-format: ${APP_KAFKA_SERIALIZATION_FORMAT:json} # json | avro
+    serialization-format: ${APP_KAFKA_SERIALIZATION_FORMAT:json}
     schema-registry-url: ${APP_KAFKA_SCHEMA_REGISTRY_URL:http://localhost:8086}
     outbox:
       batch-size: ${APP_KAFKA_OUTBOX_BATCH_SIZE:100}
@@ -57,20 +78,19 @@ app:
       requeue-in-progress-after-seconds: ${APP_KAFKA_OUTBOX_REQUEUE_SECONDS:300}
 
   database:
-    access-type: SQL # SQL | ORM
+    access-type: SQL
 
   stackoverflow:
     base-url: https://api.stackexchange.com/2.3
-    key: ${STACKOVERFLOW_KEY} # Use env variable. DO NOT KEEP TOKEN HERE
-    access-token: ${STACKOVERFLOW_ACCESS_KEY} # Use env variable. DO NOT KEEP TOKEN HERE
+    key: ${STACKOVERFLOW_KEY}
+    access-token: ${STACKOVERFLOW_ACCESS_KEY}
   github:
     base-url: https://api.github.com
-    token: ${GITHUB_TOKEN} # Use env variable. DO NOT KEEP TOKEN HERE
+    token: ${GITHUB_TOKEN}
   bot:
     base-url: ${APP_BOT_BASE_URL}
   scheduler:
     interval: 60000
     batch-size: 100
     parallelism: 4
-    report-chat-id: 0       # 0 = не слать отчёт; иначе tgChatId куда отправлять ошибки
-
+    report-chat-id: 0

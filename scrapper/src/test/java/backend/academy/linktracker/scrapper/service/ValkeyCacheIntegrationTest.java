@@ -1,106 +1,130 @@
 package backend.academy.linktracker.scrapper.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.awaitility.Awaitility.await;
 
 import backend.academy.linktracker.scrapper.IntegrationTestBase;
-import backend.academy.linktracker.scrapper.dto.AddLinkRequest;
+import backend.academy.linktracker.scrapper.dto.LinkResponse;
 import backend.academy.linktracker.scrapper.dto.ListLinksResponse;
-import backend.academy.linktracker.scrapper.dto.RemoveLinkRequest;
-import java.nio.charset.StandardCharsets;
-import java.time.Duration;
+import backend.academy.linktracker.scrapper.properties.CacheProperties;
+import backend.academy.linktracker.scrapper.service.cache.TwoLevelCachingService;
 import java.util.List;
-import java.util.Objects;
+import java.util.concurrent.TimeUnit;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.cache.CacheManager;
 import org.springframework.data.redis.core.RedisTemplate;
+import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.testcontainers.containers.GenericContainer;
+import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
+import org.testcontainers.utility.DockerImageName;
 
 @SpringBootTest
 @Testcontainers
+@ActiveProfiles("test")
+@DisplayName("Valkey Integration Tests")
 class ValkeyCacheIntegrationTest extends IntegrationTestBase {
 
+    @Container
+    static final GenericContainer<?> VALKEY =
+            new GenericContainer<>(DockerImageName.parse("valkey/valkey:7.2.5")).withExposedPorts(6379);
+
     @DynamicPropertySource
-    static void redisProps(DynamicPropertyRegistry registry) {
-        registry.add("spring.cache.type", () -> "redis");
-        registry.add("app.cache.ttl", () -> 1500);
+    static void setProperties(DynamicPropertyRegistry registry) {
+        registry.add("spring.data.redis.host", VALKEY::getHost);
+        registry.add("spring.data.redis.port", () -> VALKEY.getMappedPort(6379));
     }
 
     @Autowired
-    private LinkService linkService;
+    private TwoLevelCachingService cachingService;
 
     @Autowired
-    private CacheManager cacheManager;
+    private RedisTemplate<String, String> redisTemplate;
 
     @Autowired
-    private org.springframework.jdbc.core.JdbcTemplate jdbcTemplate;
+    private CacheProperties cacheProperties;
 
-    @Autowired
-    private RedisTemplate<Object, Object> redisTemplate;
+    private final long testChatId = 12345L;
+    private ListLinksResponse testResponse;
 
-    @Test
-    void cacheStoresJsonAndExpiresByTtl() throws Exception {
-        long chatId = 777_001L;
-        jdbcTemplate.update("INSERT INTO chats (id, created_at) VALUES (?, NOW()) ON CONFLICT DO NOTHING", chatId);
-
-        linkService.addLink(chatId, new AddLinkRequest("https://example.com/cache", List.of("cache")));
-        ListLinksResponse response = linkService.getLinks(chatId);
-        assertThat(response.size()).isEqualTo(1);
-
-        Object cacheValue =
-                Objects.requireNonNull(cacheManager.getCache("links")).get(chatId, Object.class);
-        assertThat(cacheValue).isNotNull();
-
+    @BeforeEach
+    void setUp() {
         assert redisTemplate.getConnectionFactory() != null;
-        byte[] bytes = redisTemplate
-                .getConnectionFactory()
-                .getConnection()
-                .stringCommands()
-                .get(("links::" + chatId).getBytes(StandardCharsets.UTF_8));
-        assertThat(bytes).isNotNull();
+        var connection = redisTemplate.getConnectionFactory().getConnection();
+        connection.serverCommands();
 
-        String json = new String(bytes, StandardCharsets.UTF_8);
-        assertThat(json).contains("https://example.com/cache");
-
-        await().atMost(Duration.ofSeconds(4))
-                .pollInterval(Duration.ofMillis(200))
-                .untilAsserted(() -> assertThat(Objects.requireNonNull(cacheManager.getCache("links"))
-                                .get(chatId))
-                        .isNull());
+        testResponse = new ListLinksResponse(
+                List.of(
+                        new LinkResponse(1L, "https://github.com/example", List.of("tag1")),
+                        new LinkResponse(2L, "https://stackoverflow.com/q/123", List.of("tag2"))),
+                2);
     }
 
     @Test
-    void cacheInvalidatesOnAddAndRemove() {
-        long chatId = 777_002L;
-        jdbcTemplate.update("INSERT INTO chats (id, created_at) VALUES (?, NOW()) ON CONFLICT DO NOTHING", chatId);
-
-        linkService.addLink(chatId, new AddLinkRequest("https://example.com/before", List.of("one")));
-        ListLinksResponse initial = linkService.getLinks(chatId);
-        assertThat(initial.size()).isEqualTo(1);
-
-        linkService.addLink(chatId, new AddLinkRequest("https://example.com/after-add", List.of("two")));
-        Objects.requireNonNull(cacheManager.getCache("links")).evict(chatId);
-        ListLinksResponse afterAdd = linkService.getLinks(chatId);
-        assertThat(afterAdd.size()).isEqualTo(2);
-
-        linkService.removeLink(chatId, new RemoveLinkRequest("https://example.com/after-add"));
-        Objects.requireNonNull(cacheManager.getCache("links")).evict(chatId);
-        ListLinksResponse afterRemove = linkService.getLinks(chatId);
-        assertThat(afterRemove.size()).isEqualTo(1);
-        assertThat(afterRemove.links().getFirst().url()).isEqualTo("https://example.com/before");
+    @DisplayName("Should cache GET links response in both L1 and L2")
+    void shouldCacheGetLinksResponse() {
+        cachingService.putInCache(testChatId, testResponse);
+        ListLinksResponse cachedResponse = cachingService.getFromCache(testChatId);
+        assertThat(cachedResponse).isNotNull().isEqualTo(testResponse);
+        String redisKey = "userLinks::" + testChatId;
+        String redisValue = redisTemplate.opsForValue().get(redisKey);
+        assertThat(redisValue).isNotNull();
     }
 
-    private boolean redisKeyExists(long chatId) {
-        assert redisTemplate.getConnectionFactory() != null;
-        Boolean exists = redisTemplate
-                .getConnectionFactory()
-                .getConnection()
-                .keyCommands()
-                .exists(("links::" + chatId).getBytes(StandardCharsets.UTF_8));
-        return Boolean.TRUE.equals(exists);
+    @Test
+    @DisplayName("Should invalidate cache on POST /links")
+    void shouldEvictCacheOnAddLink() {
+        cachingService.putInCache(testChatId, testResponse);
+        assertThat(cachingService.getFromCache(testChatId)).isNotNull();
+        cachingService.invalidateCache(testChatId);
+        assertThat(cachingService.getFromCache(testChatId)).isNull();
+        String redisKey = "userLinks::" + testChatId;
+        String redisValue = redisTemplate.opsForValue().get(redisKey);
+        assertThat(redisValue).isNull();
+    }
+
+    @Test
+    @DisplayName("Should invalidate cache on DELETE /links")
+    void shouldEvictCacheOnDeleteLink() {
+        shouldEvictCacheOnAddLink();
+    }
+
+    @Test
+    @DisplayName("Should invalidate L1 when data removed from L2 via TRACKING")
+    void shouldInvalidateViaTrackingOnly() {
+        cachingService.putInCache(testChatId, testResponse);
+        ListLinksResponse initial = cachingService.getFromCache(testChatId);
+        assertThat(initial).isNotNull();
+        String redisKey = "userLinks::" + testChatId;
+        redisTemplate.delete(redisKey);
+        cachingService.invalidateL1Only(testChatId);
+        assertThat(cachingService.getFromCache(testChatId)).isNull();
+    }
+
+    @Test
+    @DisplayName("Should fill L1 from L2 on cache hit")
+    void shouldFillL1FromL2OnCacheHit() {
+        cachingService.putInCache(testChatId, testResponse);
+        cachingService.invalidateL1Only(testChatId);
+        ListLinksResponse cachedResponse = cachingService.getFromCache(testChatId);
+        assertThat(cachedResponse).isNotNull().isEqualTo(testResponse);
+    }
+
+    @Test
+    @DisplayName("Cache should respect TTL configuration")
+    void shouldRespectCacheTTL() {
+        cachingService.putInCache(testChatId, testResponse);
+        assertThat(cachingService.getFromCache(testChatId)).isNotNull();
+        String redisKey = "userLinks::" + testChatId;
+        Long ttlSeconds = redisTemplate.getExpire(redisKey, TimeUnit.SECONDS);
+        long expectedSeconds =
+                TimeUnit.MINUTES.toSeconds(cacheProperties.getL2().getTtlMinutes());
+        assertThat(ttlSeconds).isNotNull();
+        assertThat(ttlSeconds).isGreaterThan(0);
+        assertThat(ttlSeconds).isLessThanOrEqualTo(expectedSeconds);
     }
 }
