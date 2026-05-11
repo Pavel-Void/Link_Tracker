@@ -1,5 +1,7 @@
 package backend.academy.linktracker.scrapper.scheduler;
 
+import static org.apache.commons.collections4.ListUtils.partition;
+
 import backend.academy.linktracker.scrapper.dto.LinkUpdate;
 import backend.academy.linktracker.scrapper.properties.SchedulerProperties;
 import backend.academy.linktracker.scrapper.sender.MessageSender;
@@ -60,21 +62,16 @@ public class LinkUpdateScheduler {
 
     private List<Callable<Void>> splitToTasks(
             List<LinkUpdateUseCase.LinkToCheck> links, int parallelism, List<FailedLink> failed) {
-        int n = Math.min(parallelism, links.size());
-        int chunk = (int) Math.ceil((double) links.size() / n);
+        int chunk = (int) Math.ceil((double) links.size() / Math.min(parallelism, links.size()));
 
-        List<Callable<Void>> tasks = new ArrayList<>();
-        for (int i = 0; i < links.size(); i += chunk) {
-            int from = i;
-            int to = Math.min(i + chunk, links.size());
-            tasks.add(() -> {
-                for (int j = from; j < to; j++) {
-                    processOne(links.get(j), failed);
-                }
-                return null;
-            });
-        }
-        return tasks;
+        return partition(links, chunk).stream()
+                .map(partition -> (Callable<Void>) () -> {
+                    for (var link : partition) {
+                        processOne(link, failed);
+                    }
+                    return null;
+                })
+                .toList();
     }
 
     private void processOne(LinkUpdateUseCase.LinkToCheck link, List<FailedLink> failed) {
