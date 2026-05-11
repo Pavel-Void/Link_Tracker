@@ -1,7 +1,9 @@
 package backend.academy.linktracker.bot;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 import backend.academy.linktracker.bot.telegram.HelpCommandHandler;
 import backend.academy.linktracker.bot.telegram.TelegramCommand;
@@ -27,10 +29,10 @@ class HelpCommandHandlerTest {
     void help_sendsCommandList() {
         HelpCommandHandler handler = new HelpCommandHandler(telegramBot);
 
-        Message msg = org.mockito.Mockito.mock(Message.class);
-        Chat chat = org.mockito.Mockito.mock(Chat.class);
-        org.mockito.Mockito.when(msg.chat()).thenReturn(chat);
-        org.mockito.Mockito.when(chat.id()).thenReturn(100L);
+        Message msg = mock(Message.class);
+        Chat chat = mock(Chat.class);
+        when(msg.chat()).thenReturn(chat);
+        when(chat.id()).thenReturn(100L);
 
         handler.handle(msg);
 
