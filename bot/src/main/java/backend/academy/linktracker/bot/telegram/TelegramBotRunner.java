@@ -22,12 +22,29 @@ public class TelegramBotRunner {
 
     @PostConstruct
     void init() {
-        setMyCommands();
+        try {
+            setMyCommands();
+        } catch (Exception e) {
+            log.atWarn()
+                    .addKeyValue("event", "set_my_commands_failed")
+                    .setCause(e)
+                    .log("Не удалось задать команды бота (Telegram недоступен). Продолжаем запуск без setMyCommands()");
+        }
+
         telegramBot.setUpdatesListener(this::handleUpdates);
     }
 
     private int handleUpdates(List<Update> updates) {
-        updates.forEach(dispatcher::dispatch);
+        updates.forEach(u -> {
+            try {
+                dispatcher.dispatch(u);
+            } catch (Exception e) {
+                log.atError()
+                        .addKeyValue("event", "telegram_update_dispatch_failed")
+                        .setCause(e)
+                        .log("Ошибка при обработке апдейта Telegram");
+            }
+        });
         return UpdatesListener.CONFIRMED_UPDATES_ALL;
     }
 

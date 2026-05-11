@@ -12,13 +12,14 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import backend.academy.linktracker.scrapper.client.BotClient;
-import backend.academy.linktracker.scrapper.client.GithubClient;
-import backend.academy.linktracker.scrapper.client.StackoverflowClient;
 import backend.academy.linktracker.scrapper.dto.LinkUpdate;
-import backend.academy.linktracker.scrapper.properties.StackoverflowProperties;
+import backend.academy.linktracker.scrapper.properties.SchedulerProperties;
+import backend.academy.linktracker.scrapper.scheduler.LinkCheckerService;
+import backend.academy.linktracker.scrapper.scheduler.LinkEvent;
+import backend.academy.linktracker.scrapper.scheduler.LinkEventFormatter;
 import backend.academy.linktracker.scrapper.scheduler.LinkUpdateScheduler;
 import backend.academy.linktracker.scrapper.scheduler.LinkUpdateUseCase;
+import backend.academy.linktracker.scrapper.sender.MessageSender;
 import java.time.Instant;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
@@ -37,25 +38,24 @@ class LinkUpdateSchedulerTest {
     private LinkUpdateUseCase useCase;
 
     @Mock
-    private GithubClient githubClient;
+    private LinkCheckerService checkerService;
 
     @Mock
-    private StackoverflowClient stackoverflowClient;
+    private LinkEventFormatter formatter;
 
     @Mock
-    private BotClient botClient;
+    private MessageSender messageSender;
 
-    private StackoverflowProperties stackoverflowProperties;
     private LinkUpdateScheduler scheduler;
 
     @BeforeEach
     void setUp() {
-        stackoverflowProperties = new StackoverflowProperties();
-        stackoverflowProperties.setKey("test-key");
-        stackoverflowProperties.setAccessToken("test-token");
+        SchedulerProperties schedulerProperties = new SchedulerProperties();
+        schedulerProperties.setBatchSize(100);
+        schedulerProperties.setParallelism(1);
+        schedulerProperties.setReportChatId(-1);
 
-        scheduler =
-                new LinkUpdateScheduler(useCase, githubClient, stackoverflowClient, botClient, stackoverflowProperties);
+        scheduler = new LinkUpdateScheduler(useCase, checkerService, formatter, messageSender, schedulerProperties);
     }
 
     @Test
@@ -73,22 +73,23 @@ class LinkUpdateSchedulerTest {
         when(useCase.findLinksToCheck(anyInt())).thenReturn(List.of(changed, unchanged));
         when(useCase.findChatIdsByLinkId(1L)).thenReturn(List.of(100L, 200L));
 
-        when(githubClient.getRepository("user", "repo"))
-                .thenReturn(new GithubClient.GithubRepoResponse(recent, recent));
-        when(githubClient.getRepository("other", "repo")).thenReturn(new GithubClient.GithubRepoResponse(past, past));
+        LinkEvent event = new LinkEvent("GITHUB", "PR", "title", "user", recent, "preview");
+        when(checkerService.check(eq(changedUrl), any())).thenReturn(List.of(event));
+        when(checkerService.check(eq(unchangedUrl), any())).thenReturn(List.of());
+        when(formatter.format(any())).thenReturn("formatted");
 
         scheduler.checkUpdates();
 
         ArgumentCaptor<LinkUpdate> captor = ArgumentCaptor.forClass(LinkUpdate.class);
-        verify(botClient, times(1)).sendUpdate(captor.capture());
+        verify(messageSender, times(1)).send(captor.capture());
 
         LinkUpdate sentUpdate = captor.getValue();
         assertThat(sentUpdate.url()).isEqualTo(changedUrl);
         assertThat(sentUpdate.tgChatIds()).containsExactlyInAnyOrder(100L, 200L);
         assertThat(sentUpdate.tgChatIds()).doesNotContain(300L);
 
-        verify(useCase, times(1)).updateLastChecked(1L, recent);
-        verify(useCase, never()).updateLastChecked(eq(2L), any());
+        verify(useCase, times(1)).updateLastChecked(eq(1L), any());
+        verify(useCase, times(1)).updateLastChecked(eq(2L), any());
     }
 
     @Test
@@ -98,13 +99,12 @@ class LinkUpdateSchedulerTest {
         LinkUpdateUseCase.LinkToCheck link = new LinkUpdateUseCase.LinkToCheck(1L, "https://github.com/user/repo", now);
 
         when(useCase.findLinksToCheck(anyInt())).thenReturn(List.of(link));
-        when(githubClient.getRepository("user", "repo"))
-                .thenReturn(new GithubClient.GithubRepoResponse(now.minusSeconds(100), now.minusSeconds(100)));
+        when(checkerService.check(anyString(), any())).thenReturn(List.of());
 
         scheduler.checkUpdates();
 
-        verify(botClient, never()).sendUpdate(any());
-        verify(useCase, never()).updateLastChecked(anyLong(), any());
+        verify(messageSender, never()).send(any());
+        verify(useCase, times(1)).updateLastChecked(eq(1L), any());
     }
 
     @Test
@@ -119,20 +119,16 @@ class LinkUpdateSchedulerTest {
         when(useCase.findLinksToCheck(anyInt())).thenReturn(List.of(link));
         when(useCase.findChatIdsByLinkId(1L)).thenReturn(List.of(42L));
 
-        when(stackoverflowClient.getQuestion(
-                        12345L,
-                        "stackoverflow",
-                        stackoverflowProperties.getKey(),
-                        stackoverflowProperties.getAccessToken()))
-                .thenReturn(new StackoverflowClient.StackoverflowResponse(
-                        List.of(new StackoverflowClient.StackoverflowItem(12345L, recent))));
+        LinkEvent event = new LinkEvent("STACKOVERFLOW", "ANSWER", "question", "user", recent, "preview");
+        when(checkerService.check(anyString(), any())).thenReturn(List.of(event));
+        when(formatter.format(any())).thenReturn("formatted");
 
         scheduler.checkUpdates();
 
         ArgumentCaptor<LinkUpdate> captor = ArgumentCaptor.forClass(LinkUpdate.class);
-        verify(botClient).sendUpdate(captor.capture());
+        verify(messageSender).send(captor.capture());
         assertThat(captor.getValue().tgChatIds()).containsExactly(42L);
-        verify(useCase).updateLastChecked(1L, recent);
+        verify(useCase).updateLastChecked(eq(1L), any());
     }
 
     @Test
@@ -142,7 +138,7 @@ class LinkUpdateSchedulerTest {
                 1L, "https://github.com/user/repo", Instant.now().minusSeconds(3600));
 
         when(useCase.findLinksToCheck(anyInt())).thenReturn(List.of(link));
-        when(githubClient.getRepository(anyString(), anyString()))
+        when(checkerService.check(anyString(), any()))
                 .thenThrow(HttpServerErrorException.InternalServerError.create(
                         org.springframework.http.HttpStatus.INTERNAL_SERVER_ERROR,
                         "Internal Server Error",
@@ -151,7 +147,7 @@ class LinkUpdateSchedulerTest {
                         null));
 
         assertThatCode(scheduler::checkUpdates).doesNotThrowAnyException();
-        verify(botClient, never()).sendUpdate(any());
+        verify(messageSender, never()).send(any());
         verify(useCase, never()).updateLastChecked(anyLong(), any());
     }
 
@@ -166,15 +162,18 @@ class LinkUpdateSchedulerTest {
         LinkUpdateUseCase.LinkToCheck ok = new LinkUpdateUseCase.LinkToCheck(2L, "https://github.com/ok/repo", past);
 
         when(useCase.findLinksToCheck(anyInt())).thenReturn(List.of(broken, ok));
-        when(githubClient.getRepository("broken", "repo")).thenThrow(new RuntimeException("Connection timeout"));
-        when(githubClient.getRepository("ok", "repo")).thenReturn(new GithubClient.GithubRepoResponse(recent, recent));
+        when(checkerService.check(eq("https://github.com/broken/repo"), any()))
+                .thenThrow(new RuntimeException("Connection timeout"));
+        LinkEvent event = new LinkEvent("GITHUB", "PR", "title", "user", recent, "preview");
+        when(checkerService.check(eq("https://github.com/ok/repo"), any())).thenReturn(List.of(event));
+        when(formatter.format(any())).thenReturn("formatted");
         when(useCase.findChatIdsByLinkId(2L)).thenReturn(List.of(200L));
 
         assertThatCode(scheduler::checkUpdates).doesNotThrowAnyException();
 
         ArgumentCaptor<LinkUpdate> captor = ArgumentCaptor.forClass(LinkUpdate.class);
-        verify(botClient, times(1)).sendUpdate(captor.capture());
+        verify(messageSender, times(1)).send(captor.capture());
         assertThat(captor.getValue().tgChatIds()).containsExactly(200L);
-        verify(useCase).updateLastChecked(2L, recent);
+        verify(useCase).updateLastChecked(eq(2L), any());
     }
 }

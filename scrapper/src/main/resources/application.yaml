@@ -31,3 +31,7 @@ app:
     base-url: ${APP_BOT_BASE_URL}
   scheduler:
     interval: 60000
+    batch-size: 100
+    parallelism: 4
+    report-chat-id: 0       # 0 = не слать отчёт; иначе tgChatId куда отправлять ошибки
+
