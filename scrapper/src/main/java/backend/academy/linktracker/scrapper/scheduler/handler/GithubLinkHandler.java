@@ -1,6 +1,6 @@
 package backend.academy.linktracker.scrapper.scheduler.handler;
 
-import backend.academy.linktracker.scrapper.client.GithubClient;
+import backend.academy.linktracker.scrapper.client.ResilientGithubClient;
 import backend.academy.linktracker.scrapper.scheduler.LinkEvent;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -18,7 +18,7 @@ public class GithubLinkHandler implements LinkHandler {
 
     private static final Pattern GITHUB_PATTERN = Pattern.compile("https?://github\\.com/([^/]+)/([^/]+).*");
 
-    private final GithubClient githubClient;
+    private final ResilientGithubClient githubClient;
 
     @Override
     public boolean supports(String url) {
@@ -27,50 +27,68 @@ public class GithubLinkHandler implements LinkHandler {
 
     @Override
     public List<LinkEvent> check(String url, Instant sinceExclusive) {
-        if (sinceExclusive == null) sinceExclusive = Instant.EPOCH;
+        Instant since = sinceExclusive == null ? Instant.EPOCH : sinceExclusive;
 
-        var m = GITHUB_PATTERN.matcher(url);
-        if (!m.matches()) return List.of();
-        String owner = m.group(1);
-        String repo = m.group(2);
+        RepoId repoId = parseRepoId(url);
+        if (repoId == null) return List.of();
 
         List<LinkEvent> events = new ArrayList<>();
-
-        String sinceIso = sinceExclusive.toString();
-        List<GithubClient.GithubIssueResponse> issues = githubClient.getIssues(owner, repo, "all", sinceIso);
-        if (issues != null) {
-            for (var issue : issues) {
-                if (issue.pullRequest() != null) continue;
-                if (issue.createdAt() != null && !issue.createdAt().isAfter(sinceExclusive)) continue;
-
-                events.add(new LinkEvent(
-                        "GitHub",
-                        "Issue",
-                        issue.title(),
-                        issue.user() != null ? issue.user().login() : null,
-                        issue.createdAt(),
-                        LinkHandler.preview200(issue.body())));
-            }
-        }
-
-        List<GithubClient.GithubPullResponse> pulls = githubClient.getPulls(owner, repo, "all", "created", "desc");
-        if (pulls != null) {
-            for (var pr : pulls) {
-                if (pr.createdAt() != null && !pr.createdAt().isAfter(sinceExclusive)) {
-                    break;
-                }
-
-                events.add(new LinkEvent(
-                        "GitHub",
-                        "Pull Request",
-                        pr.title(),
-                        pr.user() != null ? pr.user().login() : null,
-                        pr.createdAt(),
-                        LinkHandler.preview200(pr.body())));
-            }
-        }
+        collectIssues(events, repoId, since);
+        collectPulls(events, repoId, since);
 
         events.sort(Comparator.comparing(LinkEvent::createdAt, Comparator.nullsLast(Comparator.naturalOrder())));
         return events;
     }
+
+    private RepoId parseRepoId(String url) {
+        if (url == null) return null;
+        var matcher = GITHUB_PATTERN.matcher(url);
+        if (!matcher.matches()) return null;
+        return new RepoId(matcher.group(1), matcher.group(2));
+    }
+
+    private void collectIssues(List<LinkEvent> events, RepoId repoId, Instant since) {
+        String sinceIso = since.toString();
+        List<backend.academy.linktracker.scrapper.client.GithubClient.GithubIssueResponse> issues =
+                githubClient.getIssues(repoId.owner(), repoId.repo(), "all", sinceIso);
+        if (issues == null) return;
+
+        for (var issue : issues) {
+            boolean skip = issue.pullRequest() != null
+                    || (issue.createdAt() != null && !issue.createdAt().isAfter(since));
+            if (skip) {
+                continue;
+            }
+
+            events.add(new LinkEvent(
+                    "GitHub",
+                    "Issue",
+                    issue.title(),
+                    issue.user() != null ? issue.user().login() : null,
+                    issue.createdAt(),
+                    LinkHandler.preview200(issue.body())));
+        }
+    }
+
+    private void collectPulls(List<LinkEvent> events, RepoId repoId, Instant since) {
+        List<backend.academy.linktracker.scrapper.client.GithubClient.GithubPullResponse> pulls =
+                githubClient.getPulls(repoId.owner(), repoId.repo(), "all", "created", "desc");
+        if (pulls == null) return;
+
+        for (var pr : pulls) {
+            if (pr.createdAt() != null && !pr.createdAt().isAfter(since)) {
+                break;
+            }
+
+            events.add(new LinkEvent(
+                    "GitHub",
+                    "Pull Request",
+                    pr.title(),
+                    pr.user() != null ? pr.user().login() : null,
+                    pr.createdAt(),
+                    LinkHandler.preview200(pr.body())));
+        }
+    }
+
+    private record RepoId(String owner, String repo) {}
 }
