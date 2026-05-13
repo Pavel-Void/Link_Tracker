@@ -10,9 +10,11 @@ import backend.academy.linktracker.scrapper.client.GithubClient;
 import backend.academy.linktracker.scrapper.client.StackoverflowClient;
 import backend.academy.linktracker.scrapper.properties.BotClientProperties;
 import backend.academy.linktracker.scrapper.properties.GithubProperties;
+import backend.academy.linktracker.scrapper.properties.HttpClientTimeoutProperties;
 import backend.academy.linktracker.scrapper.properties.StackoverflowProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.support.RestClientAdapter;
 import org.springframework.web.service.invoker.HttpServiceProxyFactory;
@@ -20,10 +22,21 @@ import org.springframework.web.service.invoker.HttpServiceProxyFactory;
 @Configuration
 public class HttpClientConfiguration {
 
+    private RestClient buildRestClient(String baseUrl, HttpClientTimeoutProperties timeouts) {
+        SimpleClientHttpRequestFactory requestFactory = new SimpleClientHttpRequestFactory();
+        requestFactory.setConnectTimeout((int) timeouts.getConnectTimeout().toMillis());
+        requestFactory.setReadTimeout((int) timeouts.getReadTimeout().toMillis());
+
+        return RestClient.builder()
+                .baseUrl(baseUrl)
+                .requestFactory(requestFactory)
+                .build();
+    }
+
     @Bean
-    public GithubClient githubClient(GithubProperties properties) {
-        RestClient restClient = RestClient.builder()
-                .baseUrl(properties.getBaseUrl())
+    public GithubClient githubClient(GithubProperties properties, HttpClientTimeoutProperties timeouts) {
+        RestClient restClient = buildRestClient(properties.getBaseUrl(), timeouts)
+                .mutate()
                 .defaultHeader(AUTHORIZATION, "Bearer " + properties.getToken())
                 .defaultHeader(ACCEPT, "application/vnd.github+json")
                 .defaultHeader("X-GitHub-Api-Version", "2022-11-28")
@@ -34,18 +47,18 @@ public class HttpClientConfiguration {
     }
 
     @Bean
-    public StackoverflowClient stackoverflowClient(StackoverflowProperties properties) {
-        RestClient restClient =
-                RestClient.builder().baseUrl(properties.getBaseUrl()).build();
+    public StackoverflowClient stackoverflowClient(
+            StackoverflowProperties properties, HttpClientTimeoutProperties timeouts) {
+        RestClient restClient = buildRestClient(properties.getBaseUrl(), timeouts);
         return HttpServiceProxyFactory.builderFor(RestClientAdapter.create(restClient))
                 .build()
                 .createClient(StackoverflowClient.class);
     }
 
     @Bean
-    public BotClient botClient(BotClientProperties properties) {
-        RestClient restClient = RestClient.builder()
-                .baseUrl(properties.getBaseUrl())
+    public BotClient botClient(BotClientProperties properties, HttpClientTimeoutProperties timeouts) {
+        RestClient restClient = buildRestClient(properties.getBaseUrl(), timeouts)
+                .mutate()
                 .defaultHeader(CONTENT_TYPE, APPLICATION_JSON_VALUE)
                 .build();
         return HttpServiceProxyFactory.builderFor(RestClientAdapter.create(restClient))
