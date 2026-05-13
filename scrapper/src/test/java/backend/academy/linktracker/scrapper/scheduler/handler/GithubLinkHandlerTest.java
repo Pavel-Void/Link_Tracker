@@ -142,19 +142,19 @@ class GithubLinkHandlerTest {
         Instant since = Instant.parse("2020-01-01T00:00:00Z");
 
         GithubClient.GithubIssueResponse issueLater = new GithubClient.GithubIssueResponse(
-                1L,
-                "issue-later",
-                "body",
-                Instant.parse("2020-01-05T00:00:00Z"),
-                new GithubClient.GithubUser("alice"),
-                null);
+            1L,
+            "issue-later",
+            "body",
+            Instant.parse("2020-01-05T00:00:00Z"),
+            new GithubClient.GithubUser("alice"),
+            null);
         GithubClient.GithubPullResponse prEarlier = new GithubClient.GithubPullResponse(
-                2L, "pr-earlier", "body", Instant.parse("2020-01-03T00:00:00Z"), new GithubClient.GithubUser("bob"));
+            2L, "pr-earlier", "body", Instant.parse("2020-01-03T00:00:00Z"), new GithubClient.GithubUser("bob"));
 
         when(githubClient.getIssues(eq("owner"), eq("repo"), eq("all"), anyString()))
-                .thenReturn(List.of(issueLater));
+            .thenReturn(List.of(issueLater));
         when(githubClient.getPulls(eq("owner"), eq("repo"), eq("all"), eq("created"), eq("desc")))
-                .thenReturn(List.of(prEarlier));
+            .thenReturn(List.of(prEarlier));
 
         List<LinkEvent> events = handler.check("https://github.com/owner/repo", since);
 
