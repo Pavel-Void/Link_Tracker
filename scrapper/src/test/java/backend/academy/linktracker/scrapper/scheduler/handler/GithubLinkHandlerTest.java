@@ -20,12 +20,12 @@ import org.mockito.junit.jupiter.MockitoExtension;
 class GithubLinkHandlerTest {
 
     @Mock
-    GithubClient githubClient;
+    ResilientGithubClient githubClient;
 
     @Test
     @DisplayName("supports(): распознаёт github.com/owner/repo")
     void supports_githubRepoUrl_true() {
-        GithubLinkHandler handler = new GithubLinkHandler((ResilientGithubClient) githubClient);
+        GithubLinkHandler handler = new GithubLinkHandler(githubClient);
 
         assertThat(handler.supports("https://github.com/owner/repo")).isTrue();
         assertThat(handler.supports("http://github.com/owner/repo")).isTrue();
@@ -35,7 +35,7 @@ class GithubLinkHandlerTest {
     @Test
     @DisplayName("supports(): отклоняет null и невалидные URL")
     void supports_invalid_false() {
-        GithubLinkHandler handler = new GithubLinkHandler((ResilientGithubClient) githubClient);
+        GithubLinkHandler handler = new GithubLinkHandler(githubClient);
 
         assertThat(handler.supports(null)).isFalse();
         assertThat(handler.supports("https://example.com/owner/repo")).isFalse();
@@ -45,7 +45,7 @@ class GithubLinkHandlerTest {
     @Test
     @DisplayName("check(): невалидный URL -> пусто и нет вызовов клиента")
     void check_invalidUrl_returnsEmptyAndDoesNotCallClient() {
-        GithubLinkHandler handler = new GithubLinkHandler((ResilientGithubClient) githubClient);
+        GithubLinkHandler handler = new GithubLinkHandler(githubClient);
 
         List<LinkEvent> events = handler.check("https://example.com/owner/repo", Instant.EPOCH);
 
@@ -56,7 +56,7 @@ class GithubLinkHandlerTest {
     @Test
     @DisplayName("check(): sinceExclusive==null -> в getIssues уходит Instant.EPOCH")
     void check_sinceNull_passesEpochToIssues() {
-        GithubLinkHandler handler = new GithubLinkHandler((ResilientGithubClient) githubClient);
+        GithubLinkHandler handler = new GithubLinkHandler(githubClient);
         when(githubClient.getIssues(anyString(), anyString(), anyString(), anyString()))
                 .thenReturn(List.of());
         when(githubClient.getPulls(anyString(), anyString(), anyString(), anyString(), anyString()))
@@ -72,7 +72,7 @@ class GithubLinkHandlerTest {
     @Test
     @DisplayName("check(): фильтрует issue с pull_request и createdAt <= sinceExclusive")
     void check_filtersIssuesCorrectly() {
-        GithubLinkHandler handler = new GithubLinkHandler((ResilientGithubClient) githubClient);
+        GithubLinkHandler handler = new GithubLinkHandler(githubClient);
         Instant since = Instant.parse("2020-01-01T00:00:00Z");
 
         GithubClient.GithubIssueResponse isPr = new GithubClient.GithubIssueResponse(
@@ -113,7 +113,7 @@ class GithubLinkHandlerTest {
     @Test
     @DisplayName("check(): pulls идут по created desc и при первом createdAt <= sinceExclusive делается break")
     void check_pullsBreakOnOldestSince_ListAfterOldNotProcessed() {
-        GithubLinkHandler handler = new GithubLinkHandler((ResilientGithubClient) githubClient);
+        GithubLinkHandler handler = new GithubLinkHandler(githubClient);
         Instant since = Instant.parse("2020-01-10T00:00:00Z");
 
         GithubClient.GithubPullResponse newPr = new GithubClient.GithubPullResponse(
@@ -125,7 +125,7 @@ class GithubLinkHandlerTest {
 
         when(githubClient.getIssues(anyString(), anyString(), anyString(), anyString()))
                 .thenReturn(List.of());
-        when(githubClient.getPulls(eq("owner"), eq("repo"), eq("all"), eq("created"), eq("desc")))
+        when(githubClient.getPulls("owner", "repo", "all", "created", "desc"))
                 .thenReturn(List.of(newPr, oldPr, shouldNotBeProcessed));
 
         List<LinkEvent> events = handler.check("https://github.com/owner/repo", since);
@@ -138,23 +138,23 @@ class GithubLinkHandlerTest {
     @Test
     @DisplayName("check(): итоговые события сортируются по createdAt по возрастанию")
     void check_eventsSortedByCreatedAtAsc() {
-        GithubLinkHandler handler = new GithubLinkHandler((ResilientGithubClient) githubClient);
+        GithubLinkHandler handler = new GithubLinkHandler(githubClient);
         Instant since = Instant.parse("2020-01-01T00:00:00Z");
 
         GithubClient.GithubIssueResponse issueLater = new GithubClient.GithubIssueResponse(
-                1L,
-                "issue-later",
-                "body",
-                Instant.parse("2020-01-05T00:00:00Z"),
-                new GithubClient.GithubUser("alice"),
-                null);
+            1L,
+            "issue-later",
+            "body",
+            Instant.parse("2020-01-05T00:00:00Z"),
+            new GithubClient.GithubUser("alice"),
+            null);
         GithubClient.GithubPullResponse prEarlier = new GithubClient.GithubPullResponse(
-                2L, "pr-earlier", "body", Instant.parse("2020-01-03T00:00:00Z"), new GithubClient.GithubUser("bob"));
+            2L, "pr-earlier", "body", Instant.parse("2020-01-03T00:00:00Z"), new GithubClient.GithubUser("bob"));
 
         when(githubClient.getIssues(eq("owner"), eq("repo"), eq("all"), anyString()))
-                .thenReturn(List.of(issueLater));
+            .thenReturn(List.of(issueLater));
         when(githubClient.getPulls(eq("owner"), eq("repo"), eq("all"), eq("created"), eq("desc")))
-                .thenReturn(List.of(prEarlier));
+            .thenReturn(List.of(prEarlier));
 
         List<LinkEvent> events = handler.check("https://github.com/owner/repo", since);
 
