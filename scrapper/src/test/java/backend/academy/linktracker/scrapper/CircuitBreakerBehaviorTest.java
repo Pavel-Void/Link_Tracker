@@ -124,7 +124,7 @@ class CircuitBreakerBehaviorTest extends IntegrationTestBase {
         try {
             callIssues();
         } catch (RestClientResponseException | CallNotPermittedException ex) {
-            // expected for failures or open circuit
+            // ожидается сбой или обрыв цепи
         }
     }
 }
