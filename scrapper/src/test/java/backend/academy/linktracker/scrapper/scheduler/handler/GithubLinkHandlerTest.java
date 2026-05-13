@@ -5,6 +5,7 @@ import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
 import backend.academy.linktracker.scrapper.client.GithubClient;
+import backend.academy.linktracker.scrapper.client.ResilientGithubClient;
 import backend.academy.linktracker.scrapper.scheduler.LinkEvent;
 import java.time.Instant;
 import java.util.List;
@@ -24,7 +25,7 @@ class GithubLinkHandlerTest {
     @Test
     @DisplayName("supports(): распознаёт github.com/owner/repo")
     void supports_githubRepoUrl_true() {
-        GithubLinkHandler handler = new GithubLinkHandler(githubClient);
+        GithubLinkHandler handler = new GithubLinkHandler((ResilientGithubClient) githubClient);
 
         assertThat(handler.supports("https://github.com/owner/repo")).isTrue();
         assertThat(handler.supports("http://github.com/owner/repo")).isTrue();
@@ -34,7 +35,7 @@ class GithubLinkHandlerTest {
     @Test
     @DisplayName("supports(): отклоняет null и невалидные URL")
     void supports_invalid_false() {
-        GithubLinkHandler handler = new GithubLinkHandler(githubClient);
+        GithubLinkHandler handler = new GithubLinkHandler((ResilientGithubClient) githubClient);
 
         assertThat(handler.supports(null)).isFalse();
         assertThat(handler.supports("https://example.com/owner/repo")).isFalse();
@@ -44,7 +45,7 @@ class GithubLinkHandlerTest {
     @Test
     @DisplayName("check(): невалидный URL -> пусто и нет вызовов клиента")
     void check_invalidUrl_returnsEmptyAndDoesNotCallClient() {
-        GithubLinkHandler handler = new GithubLinkHandler(githubClient);
+        GithubLinkHandler handler = new GithubLinkHandler((ResilientGithubClient) githubClient);
 
         List<LinkEvent> events = handler.check("https://example.com/owner/repo", Instant.EPOCH);
 
@@ -55,7 +56,7 @@ class GithubLinkHandlerTest {
     @Test
     @DisplayName("check(): sinceExclusive==null -> в getIssues уходит Instant.EPOCH")
     void check_sinceNull_passesEpochToIssues() {
-        GithubLinkHandler handler = new GithubLinkHandler(githubClient);
+        GithubLinkHandler handler = new GithubLinkHandler((ResilientGithubClient) githubClient);
         when(githubClient.getIssues(anyString(), anyString(), anyString(), anyString()))
                 .thenReturn(List.of());
         when(githubClient.getPulls(anyString(), anyString(), anyString(), anyString(), anyString()))
@@ -71,7 +72,7 @@ class GithubLinkHandlerTest {
     @Test
     @DisplayName("check(): фильтрует issue с pull_request и createdAt <= sinceExclusive")
     void check_filtersIssuesCorrectly() {
-        GithubLinkHandler handler = new GithubLinkHandler(githubClient);
+        GithubLinkHandler handler = new GithubLinkHandler((ResilientGithubClient) githubClient);
         Instant since = Instant.parse("2020-01-01T00:00:00Z");
 
         GithubClient.GithubIssueResponse isPr = new GithubClient.GithubIssueResponse(
@@ -112,7 +113,7 @@ class GithubLinkHandlerTest {
     @Test
     @DisplayName("check(): pulls идут по created desc и при первом createdAt <= sinceExclusive делается break")
     void check_pullsBreakOnOldestSince_ListAfterOldNotProcessed() {
-        GithubLinkHandler handler = new GithubLinkHandler(githubClient);
+        GithubLinkHandler handler = new GithubLinkHandler((ResilientGithubClient) githubClient);
         Instant since = Instant.parse("2020-01-10T00:00:00Z");
 
         GithubClient.GithubPullResponse newPr = new GithubClient.GithubPullResponse(
@@ -137,7 +138,7 @@ class GithubLinkHandlerTest {
     @Test
     @DisplayName("check(): итоговые события сортируются по createdAt по возрастанию")
     void check_eventsSortedByCreatedAtAsc() {
-        GithubLinkHandler handler = new GithubLinkHandler(githubClient);
+        GithubLinkHandler handler = new GithubLinkHandler((ResilientGithubClient) githubClient);
         Instant since = Instant.parse("2020-01-01T00:00:00Z");
 
         GithubClient.GithubIssueResponse issueLater = new GithubClient.GithubIssueResponse(
