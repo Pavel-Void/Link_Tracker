@@ -20,7 +20,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 class StackoverflowLinkHandlerTest {
 
     @Mock
-    StackoverflowClient stackoverflowClient;
+    ResilientStackoverflowClient stackoverflowClient;
 
     @Mock
     StackoverflowProperties properties;
@@ -28,8 +28,7 @@ class StackoverflowLinkHandlerTest {
     @Test
     @DisplayName("supports(): распознаёт stackoverflow.com/questions/<id>")
     void supports_stackoverflowQuestionUrl_true() {
-        StackoverflowLinkHandler handler =
-                new StackoverflowLinkHandler((ResilientStackoverflowClient) stackoverflowClient, properties);
+        StackoverflowLinkHandler handler = new StackoverflowLinkHandler(stackoverflowClient, properties);
 
         assertThat(handler.supports("https://stackoverflow.com/questions/12345"))
                 .isTrue();
@@ -40,8 +39,7 @@ class StackoverflowLinkHandlerTest {
     @Test
     @DisplayName("supports(): отклоняет null и невалидные URL")
     void supports_invalid_false() {
-        StackoverflowLinkHandler handler =
-                new StackoverflowLinkHandler((ResilientStackoverflowClient) stackoverflowClient, properties);
+        StackoverflowLinkHandler handler = new StackoverflowLinkHandler(stackoverflowClient, properties);
 
         assertThat(handler.supports(null)).isFalse();
         assertThat(handler.supports("https://stackoverflow.com/questions/abc")).isFalse();
@@ -51,8 +49,7 @@ class StackoverflowLinkHandlerTest {
     @Test
     @DisplayName("check(): невалидный URL -> пусто и нет вызовов клиента")
     void check_invalidUrl_returnsEmptyAndDoesNotCallClient() {
-        StackoverflowLinkHandler handler =
-                new StackoverflowLinkHandler((ResilientStackoverflowClient) stackoverflowClient, properties);
+        StackoverflowLinkHandler handler = new StackoverflowLinkHandler(stackoverflowClient, properties);
 
         List<LinkEvent> events = handler.check("https://example.com/questions/123", Instant.EPOCH);
 
@@ -63,8 +60,7 @@ class StackoverflowLinkHandlerTest {
     @Test
     @DisplayName("check(): формирует события Answer/Comment, фильтрует по sinceExclusive и сортирует")
     void check_filtersAndSortsAndUsesTitle() {
-        StackoverflowLinkHandler handler =
-                new StackoverflowLinkHandler((ResilientStackoverflowClient) stackoverflowClient, properties);
+        StackoverflowLinkHandler handler = new StackoverflowLinkHandler(stackoverflowClient, properties);
         when(properties.getKey()).thenReturn("k");
         when(properties.getAccessToken()).thenReturn("t");
 
@@ -120,8 +116,7 @@ class StackoverflowLinkHandlerTest {
     @Test
     @DisplayName("check(): sinceExclusive==null -> не падает и использует EPOCH")
     void check_sinceNull_doesNotThrow() {
-        StackoverflowLinkHandler handler =
-                new StackoverflowLinkHandler((ResilientStackoverflowClient) stackoverflowClient, properties);
+        StackoverflowLinkHandler handler = new StackoverflowLinkHandler(stackoverflowClient, properties);
         when(properties.getKey()).thenReturn("k");
         when(properties.getAccessToken()).thenReturn("t");
 

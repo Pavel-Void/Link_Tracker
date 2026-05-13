@@ -13,9 +13,11 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 
 @AutoConfigureMockMvc
+@TestPropertySource(properties = {"app.rate-limit.limit-for-period=1000", "app.rate-limit.refresh-period=1h"})
 class ApiCrudMockMvcTest extends IntegrationTestBase {
 
     private static final String TG_CHAT_ID = "Tg-Chat-Id";
