@@ -60,6 +60,6 @@ app:
       failure-rate-threshold: 100
       permitted-calls-in-half-open-state: 5
       wait-duration-in-open-state: 1s
-    rate-limit:
-      limit-for-period: 20
-      refresh-period: 1s
+  rate-limit:
+    limit-for-period: 20
+    refresh-period: 1s
