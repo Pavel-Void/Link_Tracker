@@ -2,7 +2,7 @@ package backend.academy.linktracker.scrapper;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import backend.academy.linktracker.scrapper.sender.HttpMessageSender;
+import backend.academy.linktracker.scrapper.sender.FallbackMessageSender;
 import backend.academy.linktracker.scrapper.sender.MessageSender;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -20,6 +20,6 @@ class HttpTransportMessageSenderSelectionTest extends IntegrationTestBase {
 
     @Test
     void whenHttpTransportEnabled_usesHttpMessageSender() {
-        assertThat(messageSender).isInstanceOf(HttpMessageSender.class);
+        assertThat(messageSender).isInstanceOf(FallbackMessageSender.class);
     }
 }
