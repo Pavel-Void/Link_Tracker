@@ -123,8 +123,6 @@ class ValkeyCacheIntegrationTest extends IntegrationTestBase {
         Long ttlSeconds = redisTemplate.getExpire(redisKey, TimeUnit.SECONDS);
         long expectedSeconds =
                 TimeUnit.MINUTES.toSeconds(cacheProperties.getL2().getTtlMinutes());
-        assertThat(ttlSeconds).isNotNull();
-        assertThat(ttlSeconds).isGreaterThan(0);
-        assertThat(ttlSeconds).isLessThanOrEqualTo(expectedSeconds);
+        assertThat(ttlSeconds).isNotNull().isGreaterThan(0).isLessThanOrEqualTo(expectedSeconds);
     }
 }

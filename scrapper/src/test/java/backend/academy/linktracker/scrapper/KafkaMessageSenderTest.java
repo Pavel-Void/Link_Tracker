@@ -35,7 +35,6 @@ class KafkaMessageSenderTest {
         String expectedPayload = objectMapper.writeValueAsString(update);
 
         verify(outboxRepository).enqueue(eq(topic), eq(expectedKey), eq(expectedPayload));
-        assertThat(expectedPayload).contains("\"id\":" + id);
-        assertThat(expectedPayload).contains("\"tgChatIds\":[1,2]");
+        assertThat(expectedPayload).contains("\"id\":" + id).contains("\"tgChatIds\":[1,2]");
     }
 }

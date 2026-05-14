@@ -95,7 +95,8 @@ class RetryBehaviorTest extends IntegrationTestBase {
                 .withQueryParam("since", matching(".*"))
                 .willReturn(aResponse().withStatus(400)));
 
-        assertThatThrownBy(() -> githubClient.getIssues("owner", "repo", "all", Instant.EPOCH.toString()))
+        String since = Instant.EPOCH.toString();
+        assertThatThrownBy(() -> githubClient.getIssues("owner", "repo", "all", since))
                 .isInstanceOf(RestClientResponseException.class);
 
         verify(1, getRequestedFor(urlPathEqualTo("/repos/owner/repo/issues")));
@@ -111,7 +112,8 @@ class RetryBehaviorTest extends IntegrationTestBase {
         List<Instant> retryTimes = new CopyOnWriteArrayList<>();
         httpRetry.getEventPublisher().onRetry(event -> retryTimes.add(Instant.now()));
 
-        assertThatThrownBy(() -> githubClient.getIssues("owner", "repo", "all", Instant.EPOCH.toString()))
+        String since = Instant.EPOCH.toString();
+        assertThatThrownBy(() -> githubClient.getIssues("owner", "repo", "all", since))
                 .isInstanceOf(RestClientResponseException.class);
 
         assertThat(retryTimes).hasSize(2);

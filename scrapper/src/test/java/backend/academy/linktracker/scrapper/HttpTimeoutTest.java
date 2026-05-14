@@ -49,7 +49,8 @@ class HttpTimeoutTest extends IntegrationTestBase {
 
         Instant startedAt = Instant.now();
 
-        assertThatThrownBy(() -> githubClient.getIssues("owner", "repo", "all", Instant.EPOCH.toString()))
+        String since = Instant.EPOCH.toString();
+        assertThatThrownBy(() -> githubClient.getIssues("owner", "repo", "all", since))
                 .isInstanceOf(RestClientException.class);
 
         Duration elapsed = Duration.between(startedAt, Instant.now());
