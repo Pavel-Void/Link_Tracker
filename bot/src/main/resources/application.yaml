@@ -28,7 +28,7 @@ app:
     transport: ${APP_NOTIFICATIONS_TRANSPORT:kafka} # kafka | http
 
   kafka:
-    topic: ${APP_KAFKA_TOPIC:link-updates}
+    topic: ${APP_KAFKA_TOPIC:link.processed-updates}
     dlq-topic: ${APP_KAFKA_DLQ_TOPIC:link-updates-dlq}
     group-id: ${APP_KAFKA_GROUP_ID:bot-notifications}
     max-attempts: ${APP_KAFKA_MAX_ATTEMPTS:3}

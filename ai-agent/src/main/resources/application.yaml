@@ -4,3 +4,36 @@ server:
 spring:
   application:
     name: ai-agent
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9094,localhost:9095,localhost:9096}
+    consumer:
+      key-deserializer: org.springframework.kafka.support.serializer.ErrorHandlingDeserializer
+      value-deserializer: org.springframework.kafka.support.serializer.ErrorHandlingDeserializer
+      properties:
+        spring.deserializer.key.delegate.class: org.apache.kafka.common.serialization.StringDeserializer
+        spring.deserializer.value.delegate.class: org.springframework.kafka.support.serializer.JsonDeserializer
+        spring.json.trusted.packages: backend.academy.linktracker.ai.dto
+        spring.json.value.default.type: backend.academy.linktracker.ai.dto.RawLinkUpdate
+        spring.json.use.type.headers: false
+      auto-offset-reset: earliest
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
+      properties:
+        spring.json.add.type.headers: false
+
+app:
+  kafka:
+    raw-topic: ${APP_KAFKA_RAW_TOPIC:link.raw-updates}
+    processed-topic: ${APP_KAFKA_PROCESSED_TOPIC:link.processed-updates}
+    group-id: ${APP_KAFKA_GROUP_ID:ai-agent}
+    partitions: ${APP_KAFKA_TOPIC_PARTITIONS:6}
+    replication-factor: ${APP_KAFKA_TOPIC_REPLICATION_FACTOR:3}
+
+ai-agent:
+  filtering:
+    stop-words: [ spam, ads, promo ]
+    excluded-authors: [ bot-user ]
+    min-length: 20
+  summarization:
+    threshold: 500

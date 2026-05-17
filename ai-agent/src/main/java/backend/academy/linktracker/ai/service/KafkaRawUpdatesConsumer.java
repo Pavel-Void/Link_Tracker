@@ -1,0 +1,46 @@
+package backend.academy.linktracker.ai.service;
+
+import backend.academy.linktracker.ai.dto.ProcessedLinkUpdate;
+import backend.academy.linktracker.ai.dto.RawLinkUpdate;
+import backend.academy.linktracker.ai.properties.AiAgentKafkaProperties;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.kafka.annotation.KafkaListener;
+import org.springframework.kafka.core.KafkaTemplate;
+import org.springframework.messaging.handler.annotation.Payload;
+import org.springframework.stereotype.Component;
+
+@Slf4j
+@Component
+@RequiredArgsConstructor
+public class KafkaRawUpdatesConsumer {
+
+    private final RawUpdateProcessor processor;
+    private final KafkaTemplate<String, ProcessedLinkUpdate> kafkaTemplate;
+    private final AiAgentKafkaProperties kafkaProperties;
+
+    @KafkaListener(
+        topics = "${app.kafka.raw-topic}",
+        groupId = "${app.kafka.group-id}",
+        containerFactory = "rawUpdatesKafkaListenerContainerFactory")
+    public void consume(@Payload(required = false) RawLinkUpdate update) {
+        if (update == null) {
+            log.atWarn().addKeyValue("event", "raw_update_null").log("Получено пустое сообщение");
+            return;
+        }
+        ProcessedLinkUpdate processed = processor.process(update);
+        if (processed == null) {
+            log.atInfo()
+                .addKeyValue("event", "raw_update_filtered")
+                .addKeyValue("updateId", update.id())
+                .log("Сообщение отфильтровано");
+            return;
+        }
+        String key = processed.id() == null ? "unknown" : processed.id().toString();
+        kafkaTemplate.send(kafkaProperties.getProcessedTopic(), key, processed);
+        log.atInfo()
+            .addKeyValue("event", "raw_update_processed")
+            .addKeyValue("updateId", processed.id())
+            .log("Сообщение обработано и отправлено");
+    }
+}
