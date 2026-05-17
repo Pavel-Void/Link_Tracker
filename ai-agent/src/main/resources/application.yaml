@@ -37,3 +37,11 @@ ai-agent:
     min-length: 20
   summarization:
     threshold: 500
+    provider: huggingface
+  huggingface:
+    base-url: https://api-inference.huggingface.co
+    model: facebook/bart-large-cnn
+    token: ${HF_API_TOKEN}
+    max-length: 180
+    min-length: 60
+    do-sample: false

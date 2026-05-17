@@ -119,6 +119,9 @@ services:
     command: >
       "
       sleep 20 &&
+      /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka-1:9092 --create --if-not-exists --topic link.raw-updates --partitions 6 --replication-factor 3 &&
+      /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka-1:9092 --create --if-not-exists --topic link.processed-updates --partitions 6 --replication-factor 3 &&
+      /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka-1:9092 --create --if-not-exists --topic link-updates-dlq --partitions 6 --replication-factor 3 &&
       /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka-1:9092 --create --if-not-exists --topic link-updates --partitions 6 --replication-factor 3 &&
       /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka-1:9092 --create --if-not-exists --topic link-updates-dlq --partitions 6 --replication-factor 3 &&
       /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka-1:9092 --describe --topic link-updates
