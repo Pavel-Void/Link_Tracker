@@ -16,4 +16,6 @@ public class AiAgentSummarizationProperties {
 
     @Min(0)
     private int threshold = 0;
+
+    private String provider = "stub";
 }

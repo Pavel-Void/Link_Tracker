@@ -84,15 +84,20 @@ public class LinkUpdateScheduler {
                 return;
             }
 
-            String description = formatter.format(events);
             List<Long> chatIds = useCase.findChatIdsByLinkId(link.linkId());
             if (chatIds == null || chatIds.isEmpty()) {
                 useCase.updateLastChecked(link.linkId(), Instant.now());
                 return;
             }
 
-            dispatchService.sendAndMarkChecked(
-                    link.linkId(), new LinkUpdate(link.linkId(), link.url(), description, chatIds), Instant.now());
+            for (LinkEvent event : events) {
+                String description = formatter.format(List.of(event));
+                String author = event.user();
+                dispatchService.sendAndMarkChecked(
+                        link.linkId(),
+                        new LinkUpdate(link.linkId(), link.url(), description, author, chatIds),
+                        Instant.now());
+            }
 
         } catch (Exception e) {
             failed.add(new FailedLink(link.linkId(), link.url(), e.getClass().getSimpleName() + ": " + e.getMessage()));
@@ -120,7 +125,7 @@ public class LinkUpdateScheduler {
                     .append("\n");
         }
 
-        messageSender.send(new LinkUpdate(-1L, "REPORT", sb.toString(), List.of(reportChatId)));
+        messageSender.send(new LinkUpdate(-1L, "REPORT", sb.toString(), null, List.of(reportChatId)));
     }
 
     private record FailedLink(long linkId, String url, String reason) {}

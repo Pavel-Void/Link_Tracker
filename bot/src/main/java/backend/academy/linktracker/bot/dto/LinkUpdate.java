@@ -8,4 +8,6 @@ public record LinkUpdate(
         @NotNull Long id,
         @NotNull String url,
         String description,
-        @NotNull @NotEmpty List<Long> tgChatIds) {}
+        String author,
+        @NotNull @NotEmpty List<Long> tgChatIds,
+        String priority) {}

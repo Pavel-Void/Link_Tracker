@@ -22,7 +22,9 @@ public class LinkUpdateNotificationService {
         }
 
         String text = "Обновление по ссылке: " + update.url()
-                + (update.description() != null ? "\n" + update.description() : "");
+                + (update.description() != null ? "\n" + update.description() : "")
+                + (update.author() != null ? "\nАвтор: " + update.author() : "")
+                + (update.priority() != null ? "\nПриоритет: " + update.priority() : "");
 
         update.tgChatIds().forEach(chatId -> telegramBot.execute(new SendMessage(chatId.toString(), text)));
         log.atInfo()

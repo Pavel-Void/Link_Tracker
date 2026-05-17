@@ -1,6 +1,7 @@
 package backend.academy.linktracker.scrapper.sender;
 
 import backend.academy.linktracker.scrapper.dto.LinkUpdate;
+import backend.academy.linktracker.scrapper.dto.RawLinkUpdate;
 import backend.academy.linktracker.scrapper.outbox.OutboxEventRepository;
 import backend.academy.linktracker.scrapper.properties.KafkaNotificationProperties;
 import com.fasterxml.jackson.core.JsonProcessingException;
@@ -33,9 +34,11 @@ public class KafkaMessageSender implements MessageSender {
 
     private String toPayload(LinkUpdate update) {
         try {
-            return objectMapper.writeValueAsString(update);
+            RawLinkUpdate raw =
+                    new RawLinkUpdate(update.id(), update.url(), update.description(), "unknown", update.tgChatIds());
+            return objectMapper.writeValueAsString(raw);
         } catch (JsonProcessingException e) {
-            throw new IllegalStateException("Не удалось сериализовать LinkUpdate в JSON", e);
+            throw new IllegalStateException("Не удалось сериализовать RawLinkUpdate в JSON", e);
         }
     }
 }
