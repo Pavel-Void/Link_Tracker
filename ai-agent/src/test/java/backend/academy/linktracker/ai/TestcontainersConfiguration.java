@@ -10,9 +10,7 @@ import org.testcontainers.utility.DockerImageName;
 public class TestcontainersConfiguration {
 
     public static final KafkaContainer KAFKA = new KafkaContainer(
-        DockerImageName.parse("apache/kafka:4.1.1")
-            .asCompatibleSubstituteFor("confluentinc/cp-kafka")
-    );
+            DockerImageName.parse("apache/kafka:4.1.1").asCompatibleSubstituteFor("confluentinc/cp-kafka"));
 
     @Bean
     @ServiceConnection

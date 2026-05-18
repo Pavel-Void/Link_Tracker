@@ -25,8 +25,18 @@ public class KafkaRawUpdatesConsumer {
             topics = "${app.kafka.raw-topic}",
             groupId = "${app.kafka.group-id}",
             containerFactory = "rawUpdatesKafkaListenerContainerFactory")
-    public void consume(String payload) throws JsonProcessingException {
-        RawLinkUpdate update = objectMapper.readValue(payload, RawLinkUpdate.class);
+    public void consume(String payload) {
+        RawLinkUpdate update;
+        try {
+            update = objectMapper.readValue(payload, RawLinkUpdate.class);
+        } catch (JsonProcessingException e) {
+            log.atError()
+                    .addKeyValue("event", "raw_update_deserialization_error")
+                    .addKeyValue("payload", payload)
+                    .setCause(e)
+                    .log("Ошибка десериализации сообщения");
+            return;
+        }
         if (update == null) {
             log.atWarn().addKeyValue("event", "raw_update_null").log("Получено пустое сообщение");
             return;
@@ -40,11 +50,19 @@ public class KafkaRawUpdatesConsumer {
             return;
         }
         String key = processed.id() == null ? "unknown" : processed.id().toString();
-        String outPayload = objectMapper.writeValueAsString(processed);
-        kafkaTemplate.send(kafkaProperties.getProcessedTopic(), key, outPayload);
-        log.atInfo()
-                .addKeyValue("event", "raw_update_processed")
-                .addKeyValue("updateId", processed.id())
-                .log("Сообщение обработано и отправлено");
+        try {
+            String outPayload = objectMapper.writeValueAsString(processed);
+            kafkaTemplate.send(kafkaProperties.getProcessedTopic(), key, outPayload);
+            log.atInfo()
+                    .addKeyValue("event", "raw_update_processed")
+                    .addKeyValue("updateId", processed.id())
+                    .log("Сообщение обработано и отправлено");
+        } catch (JsonProcessingException e) {
+            log.atError()
+                    .addKeyValue("event", "processed_update_serialization_error")
+                    .addKeyValue("updateId", processed.id())
+                    .setCause(e)
+                    .log("Ошибка сериализации обработанного сообщения");
+        }
     }
 }

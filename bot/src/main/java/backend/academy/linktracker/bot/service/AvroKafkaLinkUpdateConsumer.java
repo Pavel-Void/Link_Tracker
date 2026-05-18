@@ -65,8 +65,15 @@ public class AvroKafkaLinkUpdateConsumer {
             Object descriptionValue = field(payload, "description");
             String description = descriptionValue == null ? null : toStringValue(descriptionValue);
 
+            Object authorValue = field(payload, "author");
+            String author = authorValue == null ? null : toStringValue(authorValue);
+
+            Object priorityValue = field(payload, "priority");
+            String priority = priorityValue == null ? null : toStringValue(priorityValue);
+
             List<Long> chatIds = toLongList(field(payload, "tgChatIds"));
-            return new LinkUpdate(id, url, description, chatIds);
+
+            return new LinkUpdate(id, url, description, author, chatIds, priority);
         } catch (RuntimeException e) {
             throw new LinkUpdateValidationException("Невалидное Avro-сообщение: " + e.getMessage());
         } catch (Exception e) {
@@ -76,6 +83,9 @@ public class AvroKafkaLinkUpdateConsumer {
 
     private Object field(Object payload, String name) throws ReflectiveOperationException {
         if (payload instanceof GenericRecord avroRecord) {
+            if (avroRecord.getSchema() != null && avroRecord.getSchema().getField(name) == null) {
+                return null;
+            }
             return avroRecord.get(name);
         }
         Method getMethod = payload.getClass().getMethod("get", String.class);

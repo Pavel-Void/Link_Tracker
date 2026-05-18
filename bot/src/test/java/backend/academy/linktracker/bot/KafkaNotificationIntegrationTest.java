@@ -81,7 +81,8 @@ class KafkaNotificationIntegrationTest {
     @Test
     void scrapperKafkaBot_happyPath_deliversNotification() {
         long id = System.nanoTime();
-        LinkUpdate update = new LinkUpdate(id, "https://github.com/acme/repo", "new commit", List.of(111L));
+        LinkUpdate update =
+                new LinkUpdate(id, "https://github.com/acme/repo", "new commit", "author", List.of(111L), "HIGH");
 
         kafkaTemplate.send(kafkaProperties.getTopic(), Long.toString(id), update);
 
@@ -93,7 +94,7 @@ class KafkaNotificationIntegrationTest {
     void scrapperDtoKafkaBot_happyPath_deliversNotification() throws Exception {
         long id = System.nanoTime();
         var scrapperUpdate = new backend.academy.linktracker.scrapper.dto.LinkUpdate(
-                id, "https://github.com/acme/scrapper-repo", "new release", List.of(222L));
+                id, "https://github.com/acme/scrapper-repo", "new release", "author", List.of(222L));
 
         String payload = OBJECT_MAPPER.writeValueAsString(scrapperUpdate);
         sendRawMessage(Long.toString(id), payload);
@@ -105,7 +106,8 @@ class KafkaNotificationIntegrationTest {
     @Test
     void processingError_retriesAndSendsToDlq() {
         long id = System.nanoTime();
-        LinkUpdate update = new LinkUpdate(id, "https://github.com/acme/fail", "broken", List.of(333L));
+        LinkUpdate update =
+                new LinkUpdate(id, "https://github.com/acme/fail", "broken", "author", List.of(333L), "HIGH");
         when(telegramBot.execute(any())).thenThrow(new RuntimeException("telegram unavailable"));
 
         kafkaTemplate.send(kafkaProperties.getTopic(), Long.toString(id), update);
@@ -133,7 +135,7 @@ class KafkaNotificationIntegrationTest {
     @Test
     void validationError_goesDirectlyToDlq() {
         long id = System.nanoTime();
-        LinkUpdate invalid = new LinkUpdate(id, "https://github.com/acme/repo", "invalid", List.of());
+        LinkUpdate invalid = new LinkUpdate(id, "https://github.com/acme/repo", "invalid", "author", List.of(), "HIGH");
 
         kafkaTemplate.send(kafkaProperties.getTopic(), Long.toString(id), invalid);
 

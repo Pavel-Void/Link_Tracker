@@ -17,7 +17,7 @@ class KafkaMessageSenderTest {
 
     @Test
     void send_savesJsonPayloadIntoOutbox() throws Exception {
-        String topic = "link-updates";
+        String topic = "link.raw-updates";
         OutboxEventRepository outboxRepository = Mockito.mock(OutboxEventRepository.class);
 
         KafkaNotificationProperties properties = new KafkaNotificationProperties();
@@ -27,12 +27,14 @@ class KafkaMessageSenderTest {
         KafkaMessageSender sender = new KafkaMessageSender(outboxRepository, properties, objectMapper);
 
         long id = System.nanoTime();
-        LinkUpdate update = new LinkUpdate(id, "https://github.com/acme/repo", "new release", List.of(1L, 2L));
+        LinkUpdate update =
+                new LinkUpdate(id, "https://github.com/acme/repo", "new release", "author", List.of(1L, 2L));
 
         sender.send(update);
 
         String expectedKey = Long.toString(id);
-        String expectedPayload = objectMapper.writeValueAsString(update);
+        String expectedPayload = objectMapper.writeValueAsString(
+                new LinkUpdate(id, "https://github.com/acme/repo", "new release", "author", List.of(1L, 2L)));
 
         verify(outboxRepository).enqueue(eq(topic), eq(expectedKey), eq(expectedPayload));
         assertThat(expectedPayload).contains("\"id\":" + id).contains("\"tgChatIds\":[1,2]");

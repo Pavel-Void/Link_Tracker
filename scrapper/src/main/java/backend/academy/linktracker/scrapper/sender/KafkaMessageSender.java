@@ -34,8 +34,10 @@ public class KafkaMessageSender implements MessageSender {
 
     private String toPayload(LinkUpdate update) {
         try {
+            String author = update.author() == null || update.author().isBlank() ? "unknown" : update.author();
+
             RawLinkUpdate raw =
-                    new RawLinkUpdate(update.id(), update.url(), update.description(), "unknown", update.tgChatIds());
+                    new RawLinkUpdate(update.id(), update.url(), update.description(), author, update.tgChatIds());
             return objectMapper.writeValueAsString(raw);
         } catch (JsonProcessingException e) {
             throw new IllegalStateException("Не удалось сериализовать RawLinkUpdate в JSON", e);

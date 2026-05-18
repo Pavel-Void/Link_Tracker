@@ -30,7 +30,7 @@ class FallbackMessageSenderTest extends IntegrationTestBase {
     void whenHttpTransportFails_fallbackToKafkaOutbox() {
         stubFor(post(urlPathEqualTo("/updates")).willReturn(aResponse().withStatus(500)));
 
-        LinkUpdate update = new LinkUpdate(1L, "https://example.com", "desc", List.of(10L));
+        LinkUpdate update = new LinkUpdate(1L, "https://example.com", "desc", "author", List.of(10L));
 
         messageSender.send(update);
 

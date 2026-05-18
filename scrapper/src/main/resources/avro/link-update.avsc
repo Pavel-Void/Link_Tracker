@@ -25,6 +25,18 @@
         "items": "long"
       },
       "doc": "ИД чатов"
+    },
+    {
+      "name": "author",
+      "type": ["null", "string"],
+      "default": null,
+      "doc": "Автор обновления"
+    },
+    {
+      "name": "priority",
+      "type": ["null", "string"],
+      "default": null,
+      "doc": "Приоритет"
     }
   ]
 }

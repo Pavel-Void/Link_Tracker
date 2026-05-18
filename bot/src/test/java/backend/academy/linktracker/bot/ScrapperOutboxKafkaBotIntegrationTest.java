@@ -123,6 +123,7 @@ class ScrapperOutboxKafkaBotIntegrationTest {
                 System.nanoTime(),
                 "https://github.com/acme/outbox-repo",
                 "new commit from scrapper outbox",
+                "author",
                 List.of(12345L));
 
         scrapperKafkaMessageSender.send(update);
