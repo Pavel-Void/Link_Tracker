@@ -1,8 +1,14 @@
 package backend.academy.linktracker.ai.service;
 
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 
 @Component
+@ConditionalOnProperty(
+        prefix = "ai-agent.summarization",
+        name = "provider",
+        havingValue = "stub",
+        matchIfMissing = true)
 public class StubSummarizer implements Summarizer {
 
     private static final int MAX_CHARS = 400;
