@@ -25,7 +25,7 @@ public class RawUpdateProcessor {
             return List.of();
         }
         String summary = summarizationService.maybeSummarize(update.description());
-        Priority priority = prioritizer.prioritize(summary);
+        Priority priority = prioritizer.prioritize(update.description());
 
         List<Long> chatIds = update.tgChatIds();
         if (chatIds == null || chatIds.isEmpty()) {
