@@ -91,11 +91,7 @@ public class GroupingService {
 
     private ProcessedLinkUpdate toSingleChatUpdate(ProcessedLinkUpdate update, Long chatId) {
         return new ProcessedLinkUpdate(
-            update.id(),
-            update.url(),
-            update.description(),
-            List.of(chatId),
-            update.priority());
+                update.id(), update.url(), update.description(), List.of(chatId), update.priority());
     }
 
     private ProcessedLinkUpdate buildAggregated(Long chatId, Bucket bucket) {
@@ -108,12 +104,7 @@ public class GroupingService {
         String description = buildNumberedList(bucket.items);
         Priority maxPriority = maxPriority(bucket.items);
         ProcessedLinkUpdate first = bucket.items.getFirst();
-        return new ProcessedLinkUpdate(
-            first.id(),
-            first.url(),
-            description,
-            List.of(chatId),
-            maxPriority.name());
+        return new ProcessedLinkUpdate(first.id(), first.url(), description, List.of(chatId), maxPriority.name());
     }
 
     private String buildNumberedList(List<ProcessedLinkUpdate> items) {

@@ -45,15 +45,15 @@ public class ProcessedUpdatesPublisher {
                 String payload = objectMapper.writeValueAsString(update);
                 kafkaTemplate.send(kafkaProperties.getProcessedTopic(), key, payload);
                 log.atInfo()
-                    .addKeyValue("event", "processed_update_sent")
-                    .addKeyValue("updateId", update.id())
-                    .log("Сообщение обработано и отправлено");
+                        .addKeyValue("event", "processed_update_sent")
+                        .addKeyValue("updateId", update.id())
+                        .log("Сообщение обработано и отправлено");
             } catch (JsonProcessingException e) {
                 log.atError()
-                    .addKeyValue("event", "processed_update_serialization_error")
-                    .addKeyValue("updateId", update.id())
-                    .setCause(e)
-                    .log("Ошибка сериализации обработанного сообщения");
+                        .addKeyValue("event", "processed_update_serialization_error")
+                        .addKeyValue("updateId", update.id())
+                        .setCause(e)
+                        .log("Ошибка сериализации обработанного сообщения");
             }
         }
     }

@@ -31,9 +31,7 @@ class GroupingServiceTest {
         assertThat(ready).hasSize(1);
         assertThat(ready.getFirst().tgChatIds()).containsExactly(10L);
         assertThat(ready.getFirst().priority()).isEqualTo("HIGH");
-        assertThat(ready.getFirst().description())
-            .contains("1. first")
-            .contains("2. second");
+        assertThat(ready.getFirst().description()).contains("1. first").contains("2. second");
     }
 
     @Test

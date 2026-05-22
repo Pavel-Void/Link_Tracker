@@ -20,19 +20,19 @@ public class KafkaRawUpdatesConsumer {
     private final ObjectMapper objectMapper;
 
     @KafkaListener(
-        topics = "${app.kafka.raw-topic}",
-        groupId = "${app.kafka.group-id}",
-        containerFactory = "rawUpdatesKafkaListenerContainerFactory")
+            topics = "${app.kafka.raw-topic}",
+            groupId = "${app.kafka.group-id}",
+            containerFactory = "rawUpdatesKafkaListenerContainerFactory")
     public void consume(String payload) {
         RawLinkUpdate update;
         try {
             update = objectMapper.readValue(payload, RawLinkUpdate.class);
         } catch (JsonProcessingException e) {
             log.atError()
-                .addKeyValue("event", "raw_update_deserialization_error")
-                .addKeyValue("payload", payload)
-                .setCause(e)
-                .log("Ошибка десериализации сообщения");
+                    .addKeyValue("event", "raw_update_deserialization_error")
+                    .addKeyValue("payload", payload)
+                    .setCause(e)
+                    .log("Ошибка десериализации сообщения");
             return;
         }
         if (update == null) {
@@ -42,9 +42,9 @@ public class KafkaRawUpdatesConsumer {
         List<ProcessedLinkUpdate> processed = processor.process(update);
         if (processed.isEmpty()) {
             log.atInfo()
-                .addKeyValue("event", "raw_update_filtered")
-                .addKeyValue("updateId", update.id())
-                .log("Сообщение отфильтровано");
+                    .addKeyValue("event", "raw_update_filtered")
+                    .addKeyValue("updateId", update.id())
+                    .log("Сообщение отфильтровано");
             return;
         }
         publisher.accept(processed);

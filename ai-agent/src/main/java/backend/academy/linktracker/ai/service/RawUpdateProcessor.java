@@ -14,9 +14,7 @@ public class RawUpdateProcessor {
     private final UpdatePrioritizer prioritizer;
 
     public RawUpdateProcessor(
-        UpdateFilter updateFilter,
-        SummarizationService summarizationService,
-        UpdatePrioritizer prioritizer) {
+            UpdateFilter updateFilter, SummarizationService summarizationService, UpdatePrioritizer prioritizer) {
         this.updateFilter = updateFilter;
         this.summarizationService = summarizationService;
         this.prioritizer = prioritizer;
@@ -34,13 +32,9 @@ public class RawUpdateProcessor {
             return List.of();
         }
         return chatIds.stream()
-            .filter(Objects::nonNull)
-            .map(chatId -> new ProcessedLinkUpdate(
-                update.id(),
-                update.url(),
-                summary,
-                List.of(chatId),
-                priority.name()))
-            .toList();
+                .filter(Objects::nonNull)
+                .map(chatId ->
+                        new ProcessedLinkUpdate(update.id(), update.url(), summary, List.of(chatId), priority.name()))
+                .toList();
     }
 }

@@ -36,8 +36,8 @@ public class UpdatePrioritizer {
             return List.of();
         }
         return values.stream()
-            .map(v -> v == null ? "" : v.toLowerCase(Locale.ROOT).trim())
-            .filter(v -> !v.isBlank())
-            .toList();
+                .map(v -> v == null ? "" : v.toLowerCase(Locale.ROOT).trim())
+                .filter(v -> !v.isBlank())
+                .toList();
     }
 }

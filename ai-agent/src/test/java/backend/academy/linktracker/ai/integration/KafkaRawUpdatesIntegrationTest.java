@@ -31,22 +31,22 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.testcontainers.shaded.org.awaitility.Awaitility;
 
 @SpringBootTest(
-    classes = AiAgentApplication.class,
-    properties = {
-        "app.kafka.raw-topic=link.raw-updates",
-        "app.kafka.processed-topic=link.processed-updates",
-        "app.kafka.group-id=ai-agent-it",
-        "app.kafka.partitions=1",
-        "app.kafka.replication-factor=1",
-        "ai-agent.filtering.stop-words[0]=spam",
-        "ai-agent.filtering.excluded-authors=",
-        "ai-agent.filtering.min-length=0",
-        "ai-agent.summarization.threshold=1000",
-        "ai-agent.summarization.provider=stub",
-        "ai-agent.prioritization.high-keywords[0]=valid",
-        "ai-agent.prioritization.low-keywords[0]=minor",
-        "ai-agent.grouping.window-ms=0"
-    })
+        classes = AiAgentApplication.class,
+        properties = {
+            "app.kafka.raw-topic=link.raw-updates",
+            "app.kafka.processed-topic=link.processed-updates",
+            "app.kafka.group-id=ai-agent-it",
+            "app.kafka.partitions=1",
+            "app.kafka.replication-factor=1",
+            "ai-agent.filtering.stop-words[0]=spam",
+            "ai-agent.filtering.excluded-authors=",
+            "ai-agent.filtering.min-length=0",
+            "ai-agent.summarization.threshold=1000",
+            "ai-agent.summarization.provider=stub",
+            "ai-agent.prioritization.high-keywords[0]=valid",
+            "ai-agent.prioritization.low-keywords[0]=minor",
+            "ai-agent.grouping.window-ms=0"
+        })
 @Import(TestcontainersConfiguration.class)
 @ExtendWith(OutputCaptureExtension.class)
 class KafkaRawUpdatesIntegrationTest {
@@ -110,7 +110,7 @@ class KafkaRawUpdatesIntegrationTest {
 
         assertThat(processed.id()).isEqualTo(2L);
         Awaitility.await().atMost(Duration.ofSeconds(5)).untilAsserted(() -> assertThat(output.getAll())
-            .contains("Ошибка десериализации сообщения"));
+                .contains("Ошибка десериализации сообщения"));
     }
 
     private void initConsumer() {

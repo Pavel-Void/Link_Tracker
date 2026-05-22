@@ -27,22 +27,22 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 
 @SpringBootTest(
-    classes = AiAgentApplication.class,
-    properties = {
-        "app.kafka.raw-topic=link.raw-updates",
-        "app.kafka.processed-topic=link.processed-updates",
-        "app.kafka.group-id=ai-agent-it",
-        "app.kafka.partitions=1",
-        "app.kafka.replication-factor=1",
-        "ai-agent.filtering.stop-words[0]=spam",
-        "ai-agent.filtering.excluded-authors[0]=bot-user",
-        "ai-agent.filtering.min-length=10",
-        "ai-agent.summarization.threshold=1000",
-        "ai-agent.summarization.provider=stub",
-        "ai-agent.prioritization.high-keywords[0]=critical",
-        "ai-agent.prioritization.low-keywords[0]=typo",
-        "ai-agent.grouping.window-ms=0"
-    })
+        classes = AiAgentApplication.class,
+        properties = {
+            "app.kafka.raw-topic=link.raw-updates",
+            "app.kafka.processed-topic=link.processed-updates",
+            "app.kafka.group-id=ai-agent-it",
+            "app.kafka.partitions=1",
+            "app.kafka.replication-factor=1",
+            "ai-agent.filtering.stop-words[0]=spam",
+            "ai-agent.filtering.excluded-authors[0]=bot-user",
+            "ai-agent.filtering.min-length=10",
+            "ai-agent.summarization.threshold=1000",
+            "ai-agent.summarization.provider=stub",
+            "ai-agent.prioritization.high-keywords[0]=critical",
+            "ai-agent.prioritization.low-keywords[0]=typo",
+            "ai-agent.grouping.window-ms=0"
+        })
 @Import(TestcontainersConfiguration.class)
 class KafkaProcessingIntegrationTest {
 
@@ -78,12 +78,7 @@ class KafkaProcessingIntegrationTest {
     void tc31_shouldPublishProcessedMessage() throws Exception {
         initConsumer();
 
-        RawLinkUpdate raw = new RawLinkUpdate(
-            1L,
-            "url",
-            "critical bug fix in module",
-            "user",
-            List.of(1L));
+        RawLinkUpdate raw = new RawLinkUpdate(1L, "url", "critical bug fix in module", "user", List.of(1L));
         kafkaTemplate.send("link.raw-updates", "1", objectMapper.writeValueAsString(raw));
 
         ConsumerRecord<String, String> record = pollOne();
@@ -99,11 +94,11 @@ class KafkaProcessingIntegrationTest {
         initConsumer();
 
         RawLinkUpdate raw = new RawLinkUpdate(
-            2L,
-            "url",
-            "spam text", // stop-word
-            "user",
-            List.of(1L));
+                2L,
+                "url",
+                "spam text", // stop-word
+                "user",
+                List.of(1L));
         kafkaTemplate.send("link.raw-updates", "2", objectMapper.writeValueAsString(raw));
 
         ConsumerRecord<String, String> record = pollOne(Duration.ofSeconds(3));
