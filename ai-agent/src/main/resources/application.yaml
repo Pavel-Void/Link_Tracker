@@ -36,7 +36,7 @@ ai-agent:
     excluded-authors: [ bot-user ]
     min-length: 20
   summarization:
-    threshold: 500
+    threshold: 300
     provider: huggingface
   huggingface:
     base-url: https://api-inference.huggingface.co
@@ -45,3 +45,8 @@ ai-agent:
     max-length: 180
     min-length: 60
     do-sample: false
+  prioritization:
+    high-keywords: [ critical, urgent, breaking, security ]
+    low-keywords: [ minor, typo, chore, docs ]
+  grouping:
+    window-ms: 30000
