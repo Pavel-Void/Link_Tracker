@@ -42,7 +42,7 @@ public class HuggingFaceClient {
             return text;
         }
 
-        Object summary = response.get(0).get("summary_text");
+        Object summary = response.getFirst().get("summary_text");
         return summary == null ? text : summary.toString();
     }
 }
