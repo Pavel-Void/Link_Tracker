@@ -91,7 +91,7 @@ class KafkaRawUpdatesIntegrationTest {
 
         assertThat(processed.id()).isEqualTo(1L);
         assertThat(processed.description()).isEqualTo("valid text");
-        assertThat(processed.tgChatIds()).hasSize(1);
+        assertThat(processed.tgChatIds()).containsExactly(1L, 2L);
         assertThat(processed.priority()).isEqualTo("HIGH");
     }
 

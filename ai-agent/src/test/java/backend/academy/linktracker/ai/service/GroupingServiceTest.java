@@ -20,8 +20,8 @@ class GroupingServiceTest {
         var clock = new MutableClock(Instant.EPOCH, ZoneId.of("UTC"));
         var service = new GroupingService(props, clock);
 
-        var u1 = new ProcessedLinkUpdate(1L, "url", "first", List.of(10L), "LOW");
-        var u2 = new ProcessedLinkUpdate(2L, "url", "second", List.of(10L), "HIGH");
+        var u1 = new ProcessedLinkUpdate(1L, "url", "first", List.of(10L, 20L), "LOW");
+        var u2 = new ProcessedLinkUpdate(2L, "url", "second", List.of(10L, 20L), "HIGH");
 
         service.add(List.of(u1, u2));
 
@@ -29,7 +29,7 @@ class GroupingServiceTest {
 
         List<ProcessedLinkUpdate> ready = service.flushExpired();
         assertThat(ready).hasSize(1);
-        assertThat(ready.getFirst().tgChatIds()).containsExactly(10L);
+        assertThat(ready.getFirst().tgChatIds()).containsExactly(10L, 20L);
         assertThat(ready.getFirst().priority()).isEqualTo("HIGH");
         assertThat(ready.getFirst().description()).contains("1. first").contains("2. second");
     }
@@ -42,7 +42,7 @@ class GroupingServiceTest {
         var clock = new MutableClock(Instant.EPOCH, ZoneId.of("UTC"));
         var service = new GroupingService(props, clock);
 
-        var u1 = new ProcessedLinkUpdate(1L, "url", "single", List.of(10L), "MEDIUM");
+        var u1 = new ProcessedLinkUpdate(1L, "url", "single", List.of(10L, 20L), "MEDIUM");
 
         service.add(List.of(u1));
 
@@ -52,7 +52,7 @@ class GroupingServiceTest {
         assertThat(ready).hasSize(1);
         assertThat(ready.getFirst().description()).isEqualTo("single");
         assertThat(ready.getFirst().priority()).isEqualTo("MEDIUM");
-        assertThat(ready.getFirst().tgChatIds()).containsExactly(10L);
+        assertThat(ready.getFirst().tgChatIds()).containsExactly(10L, 20L);
     }
 
     private static final class MutableClock extends Clock {

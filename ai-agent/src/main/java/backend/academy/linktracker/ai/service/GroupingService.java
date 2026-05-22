@@ -7,6 +7,8 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.stream.Collectors;
 import org.springframework.stereotype.Component;
 
 @Component
@@ -14,7 +16,7 @@ public class GroupingService {
 
     private final long windowMs;
     private final Clock clock;
-    private final Map<Long, Bucket> buckets = new HashMap<>();
+    private final Map<String, Bucket> buckets = new HashMap<>();
 
     public GroupingService(AiAgentGroupingProperties properties, Clock clock) {
         this.windowMs = properties.getWindowMs();
@@ -44,26 +46,18 @@ public class GroupingService {
         if (chatIds == null || chatIds.isEmpty()) {
             return;
         }
-        for (Long chatId : chatIds) {
-            processChatId(update, chatId, now, ready);
-        }
-    }
-
-    private void processChatId(ProcessedLinkUpdate update, Long chatId, long now, List<ProcessedLinkUpdate> ready) {
-        if (chatId == null) {
-            return;
-        }
-        Bucket bucket = buckets.get(chatId);
+        String key = keyFor(chatIds);
+        Bucket bucket = buckets.get(key);
         if (bucket != null && isExpired(bucket, now)) {
-            ready.add(buildAggregated(chatId, bucket));
-            buckets.remove(chatId);
+            ready.add(buildAggregated(bucket));
+            buckets.remove(key);
             bucket = null;
         }
         if (bucket == null) {
-            bucket = new Bucket(now);
-            buckets.put(chatId, bucket);
+            bucket = new Bucket(now, normalizeChatIds(chatIds));
+            buckets.put(key, bucket);
         }
-        bucket.items.add(toSingleChatUpdate(update, chatId));
+        bucket.items.add(update);
     }
 
     public synchronized List<ProcessedLinkUpdate> flushExpired() {
@@ -71,16 +65,16 @@ public class GroupingService {
             return List.of();
         }
         long now = clock.millis();
-        List<Long> expired = new ArrayList<>();
+        List<String> expired = new ArrayList<>();
         List<ProcessedLinkUpdate> ready = new ArrayList<>();
-        for (Map.Entry<Long, Bucket> entry : buckets.entrySet()) {
+        for (Map.Entry<String, Bucket> entry : buckets.entrySet()) {
             if (isExpired(entry.getValue(), now)) {
-                ready.add(buildAggregated(entry.getKey(), entry.getValue()));
+                ready.add(buildAggregated(entry.getValue()));
                 expired.add(entry.getKey());
             }
         }
-        for (Long chatId : expired) {
-            buckets.remove(chatId);
+        for (String key : expired) {
+            buckets.remove(key);
         }
         return ready;
     }
@@ -89,14 +83,9 @@ public class GroupingService {
         return now - bucket.startMs >= windowMs;
     }
 
-    private ProcessedLinkUpdate toSingleChatUpdate(ProcessedLinkUpdate update, Long chatId) {
-        return new ProcessedLinkUpdate(
-                update.id(), update.url(), update.description(), List.of(chatId), update.priority());
-    }
-
-    private ProcessedLinkUpdate buildAggregated(Long chatId, Bucket bucket) {
+    private ProcessedLinkUpdate buildAggregated(Bucket bucket) {
         if (bucket.items.isEmpty()) {
-            return new ProcessedLinkUpdate(null, null, null, List.of(chatId), Priority.MEDIUM.name());
+            return new ProcessedLinkUpdate(null, null, null, bucket.chatIds, Priority.MEDIUM.name());
         }
         if (bucket.items.size() == 1) {
             return bucket.items.getFirst();
@@ -104,7 +93,7 @@ public class GroupingService {
         String description = buildNumberedList(bucket.items);
         Priority maxPriority = maxPriority(bucket.items);
         ProcessedLinkUpdate first = bucket.items.getFirst();
-        return new ProcessedLinkUpdate(first.id(), first.url(), description, List.of(chatId), maxPriority.name());
+        return new ProcessedLinkUpdate(first.id(), first.url(), description, bucket.chatIds, maxPriority.name());
     }
 
     private String buildNumberedList(List<ProcessedLinkUpdate> items) {
@@ -129,12 +118,26 @@ public class GroupingService {
         return current;
     }
 
+    private static String keyFor(List<Long> chatIds) {
+        return chatIds.stream()
+                .filter(Objects::nonNull)
+                .sorted()
+                .map(String::valueOf)
+                .collect(Collectors.joining(","));
+    }
+
+    private static List<Long> normalizeChatIds(List<Long> chatIds) {
+        return chatIds.stream().filter(Objects::nonNull).distinct().sorted().toList();
+    }
+
     private static final class Bucket {
         private final long startMs;
+        private final List<Long> chatIds;
         private final List<ProcessedLinkUpdate> items = new ArrayList<>();
 
-        private Bucket(long startMs) {
+        private Bucket(long startMs, List<Long> chatIds) {
             this.startMs = startMs;
+            this.chatIds = chatIds;
         }
     }
 }

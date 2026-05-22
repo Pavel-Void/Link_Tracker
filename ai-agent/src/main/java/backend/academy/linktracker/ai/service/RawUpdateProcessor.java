@@ -3,7 +3,6 @@ package backend.academy.linktracker.ai.service;
 import backend.academy.linktracker.ai.dto.ProcessedLinkUpdate;
 import backend.academy.linktracker.ai.dto.RawLinkUpdate;
 import java.util.List;
-import java.util.Objects;
 import org.springframework.stereotype.Service;
 
 @Service
@@ -31,10 +30,6 @@ public class RawUpdateProcessor {
         if (chatIds == null || chatIds.isEmpty()) {
             return List.of();
         }
-        return chatIds.stream()
-                .filter(Objects::nonNull)
-                .map(chatId ->
-                        new ProcessedLinkUpdate(update.id(), update.url(), summary, List.of(chatId), priority.name()))
-                .toList();
+        return List.of(new ProcessedLinkUpdate(update.id(), update.url(), summary, chatIds, priority.name()));
     }
 }
