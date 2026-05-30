@@ -1,5 +1,6 @@
 package backend.academy.linktracker.bot.telegram;
 
+import backend.academy.linktracker.bot.metrics.BotMetrics;
 import backend.academy.linktracker.bot.telegram.tracking.DialogHandler;
 import com.pengrad.telegrambot.model.Message;
 import com.pengrad.telegrambot.model.Update;
@@ -16,6 +17,7 @@ public class CommandDispatcher {
     private final List<CommandHandler> handlers;
     private final UnknownCommandHandler unknownHandler;
     private final DialogHandler dialogHandler;
+    private final BotMetrics metrics;
 
     public void dispatch(Update update) {
         Message message = update.message();
@@ -24,20 +26,27 @@ public class CommandDispatcher {
         }
 
         if (dialogHandler.handle(message)) {
+            metrics.recordCommandDuration("command", "dialog", 0);
             return;
         }
 
         String command = message.text().trim().split("\\s+", 2)[0];
         log.atInfo()
-                .addKeyValue("event", "command_received")
-                .addKeyValue("command", command)
-                .addKeyValue("chatId", message.chat().id())
-                .log("Команда получена");
-        handlers.stream()
-                .filter(handler -> !(handler instanceof UnknownCommandHandler))
-                .filter(handler -> handler.supports(command))
-                .findFirst()
-                .orElse(unknownHandler)
-                .handle(message);
+            .addKeyValue("event", "command_received")
+            .addKeyValue("command", command)
+            .addKeyValue("chatId", message.chat().id())
+            .log("Команда получена");
+
+        metrics.incCommandRequest(command);
+
+        CommandHandler handler = handlers.stream()
+            .filter(h -> !(h instanceof UnknownCommandHandler))
+            .filter(h -> h.supports(command))
+            .findFirst()
+            .orElse(unknownHandler);
+
+        long start = System.currentTimeMillis();
+        handler.handle(message);
+        metrics.recordCommandDuration("command", command, System.currentTimeMillis() - start);
     }
 }

@@ -1,5 +1,6 @@
 package backend.academy.linktracker.bot.telegram;
 
+import backend.academy.linktracker.bot.metrics.BotMetrics;
 import com.pengrad.telegrambot.TelegramBot;
 import com.pengrad.telegrambot.UpdatesListener;
 import com.pengrad.telegrambot.model.BotCommand;
@@ -21,6 +22,7 @@ public class TelegramBotRunner {
 
     private final TelegramBot telegramBot;
     private final CommandDispatcher dispatcher;
+    private final BotMetrics metrics;
 
     @PostConstruct
     void init() {
@@ -28,9 +30,9 @@ public class TelegramBotRunner {
             setMyCommands();
         } catch (Exception e) {
             log.atWarn()
-                    .addKeyValue("event", "set_my_commands_failed")
-                    .setCause(e)
-                    .log("Не удалось задать команды бота (Telegram недоступен). Продолжаем запуск без setMyCommands()");
+                .addKeyValue("event", "set_my_commands_failed")
+                .setCause(e)
+                .log("Не удалось задать команды бота (Telegram недоступен). Продолжаем запуск без setMyCommands()");
         }
 
         telegramBot.setUpdatesListener(this::handleUpdates);
@@ -39,12 +41,15 @@ public class TelegramBotRunner {
     private int handleUpdates(List<Update> updates) {
         updates.forEach(u -> {
             try {
+                if (u.message() != null) {
+                    metrics.incTelegramRequests();
+                }
                 dispatcher.dispatch(u);
             } catch (Exception e) {
                 log.atError()
-                        .addKeyValue("event", "telegram_update_dispatch_failed")
-                        .setCause(e)
-                        .log("Ошибка при обработке апдейта Telegram");
+                    .addKeyValue("event", "telegram_update_dispatch_failed")
+                    .setCause(e)
+                    .log("Ошибка при обработке апдейта Telegram");
             }
         });
         return UpdatesListener.CONFIRMED_UPDATES_ALL;
@@ -56,15 +61,15 @@ public class TelegramBotRunner {
         BaseResponse response = telegramBot.execute(new SetMyCommands(commands));
         if (!response.isOk()) {
             log.atWarn()
-                    .addKeyValue("event", "set_my_commands")
-                    .addKeyValue("statusCode", response.errorCode())
-                    .addKeyValue("description", response.description())
-                    .log("Не удалось задать команды");
+                .addKeyValue("event", "set_my_commands")
+                .addKeyValue("statusCode", response.errorCode())
+                .addKeyValue("description", response.description())
+                .log("Не удалось задать команды");
         } else {
             log.atInfo()
-                    .addKeyValue("event", "set_my_commands")
-                    .addKeyValue("status", "ok")
-                    .log("Набор команд установлен");
+                .addKeyValue("event", "set_my_commands")
+                .addKeyValue("status", "ok")
+                .log("Набор команд установлен");
         }
     }
 }
