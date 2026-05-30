@@ -63,3 +63,17 @@ app:
   rate-limit:
     limit-for-period: 20
     refresh-period: 1s
+
+management:
+  server:
+    port: 8011
+  endpoints:
+    web:
+      base-path: /
+      path-mapping:
+        prometheus: metrics
+      exposure:
+        include: prometheus,health,info
+  metrics:
+    tags:
+      application: ${spring.application.name}

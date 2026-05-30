@@ -191,9 +191,25 @@ services:
     depends_on:
       - valkey-master
 
+  prometheus:
+    image: prom/prometheus:v2.55.0
+    container_name: link-tracker-prometheus
+    volumes:
+      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    ports:
+      - "9090:9090"
+
+  grafana:
+    image: grafana/grafana-oss:11.1.0
+    container_name: link-tracker-grafana
+    ports:
+      - "3000:3000"
+    volumes:
+      - grafana-data:/var/lib/grafana
 volumes:
   link-tracker-postgres-data:
   valkey-master-data:
   valkey-replica-1-data:
   valkey-replica-2-data:
   redisinsight-data:
+  grafana-data:
