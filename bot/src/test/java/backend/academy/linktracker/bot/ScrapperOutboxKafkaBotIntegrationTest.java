@@ -106,15 +106,16 @@ class ScrapperOutboxKafkaBotIntegrationTest {
 
         ScrapperMetrics metrics = Mockito.mock(ScrapperMetrics.class);
 
-        OutboxEventRepository outboxRepository = new OutboxEventRepository(jdbcClient, metrics);
+        OutboxEventRepository outboxRepository = new OutboxEventRepository(jdbcClient);
         scrapperKafkaTemplate = scrapperKafkaTemplate();
 
-        scrapperKafkaMessageSender = new KafkaMessageSender(outboxRepository, kafkaProperties, OBJECT_MAPPER);
+        scrapperKafkaMessageSender = new KafkaMessageSender(outboxRepository, kafkaProperties, OBJECT_MAPPER, metrics);
         outboxRelayScheduler = new OutboxRelayScheduler(
                 outboxRepository,
                 new JsonOutboxEventPublisher(scrapperKafkaTemplate, metrics),
                 outboxProperties,
-                OBJECT_MAPPER);
+                OBJECT_MAPPER,
+                metrics);
     }
 
     @AfterEach
