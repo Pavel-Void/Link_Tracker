@@ -19,7 +19,8 @@ public class OrmLinkUpdateUseCase implements LinkUpdateUseCase {
     private final SubscriptionJpaRepository subRepo;
     private final ScrapperMetrics metrics;
 
-    public OrmLinkUpdateUseCase(LinkJpaRepository linkRepo, SubscriptionJpaRepository subRepo, ScrapperMetrics metrics) {
+    public OrmLinkUpdateUseCase(
+            LinkJpaRepository linkRepo, SubscriptionJpaRepository subRepo, ScrapperMetrics metrics) {
         this.linkRepo = linkRepo;
         this.subRepo = subRepo;
         this.metrics = metrics;
@@ -33,8 +34,8 @@ public class OrmLinkUpdateUseCase implements LinkUpdateUseCase {
             var page = linkRepo.findAll(PageRequest.of(0, limit, sort));
 
             return page.getContent().stream()
-                .map(l -> new LinkToCheck(l.getId(), l.getUrl(), l.getLastCheckedAt()))
-                .toList();
+                    .map(l -> new LinkToCheck(l.getId(), l.getUrl(), l.getLastCheckedAt()))
+                    .toList();
         } finally {
             metrics.recordRequestDuration("database", "links", System.currentTimeMillis() - start);
         }

@@ -31,15 +31,15 @@ public class TgChatController {
 
         if (chatService.isRegistered(id)) {
             log.atWarn()
-                .addKeyValue(EVENT, "register_chat_conflict")
-                .addKeyValue(CHAT_ID, id)
-                .log("Чат уже зарегистрирован");
+                    .addKeyValue(EVENT, "register_chat_conflict")
+                    .addKeyValue(CHAT_ID, id)
+                    .log("Чат уже зарегистрирован");
             throw new ChatAlreadyRegisteredException("Чат уже зарегистрирован");
         }
         log.atInfo()
-            .addKeyValue(EVENT, "register_chat")
-            .addKeyValue(CHAT_ID, id)
-            .log("Регистрация чата");
+                .addKeyValue(EVENT, "register_chat")
+                .addKeyValue(CHAT_ID, id)
+                .log("Регистрация чата");
         chatService.register(id);
         return ResponseEntity.ok().build();
     }
@@ -50,9 +50,9 @@ public class TgChatController {
 
         if (!chatService.isRegistered(id)) {
             log.atWarn()
-                .addKeyValue(EVENT, "delete_chat_not_found")
-                .addKeyValue(CHAT_ID, id)
-                .log("Чат не найден при удалении");
+                    .addKeyValue(EVENT, "delete_chat_not_found")
+                    .addKeyValue(CHAT_ID, id)
+                    .log("Чат не найден при удалении");
             throw new ChatNotFoundException("Чат не существует");
         }
         log.atInfo().addKeyValue(EVENT, "delete_chat").addKeyValue(CHAT_ID, id).log("Удаление чата");

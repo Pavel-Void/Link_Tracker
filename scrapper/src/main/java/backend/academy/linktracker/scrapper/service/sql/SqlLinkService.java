@@ -28,10 +28,10 @@ public class SqlLinkService implements LinkService {
     private final ScrapperMetrics metrics;
 
     public SqlLinkService(
-        SqlLinkRepository linkRepo,
-        SqlSubscriptionRepository subRepo,
-        SqlTagRepository tagRepo,
-        ScrapperMetrics metrics) {
+            SqlLinkRepository linkRepo,
+            SqlSubscriptionRepository subRepo,
+            SqlTagRepository tagRepo,
+            ScrapperMetrics metrics) {
         this.linkRepo = linkRepo;
         this.subRepo = subRepo;
         this.tagRepo = tagRepo;
@@ -44,13 +44,13 @@ public class SqlLinkService implements LinkService {
         long start = System.currentTimeMillis();
         try {
             var links = subRepo.findLinksByChatId(chatId).stream()
-                .map(link -> {
-                    long t = System.currentTimeMillis();
-                    List<String> tags = tagRepo.findTagsForSubscription(chatId, link.id());
-                    metrics.recordRequestDuration("database", "tags", System.currentTimeMillis() - t);
-                    return new LinkResponse(link.id(), link.url(), tags);
-                })
-                .toList();
+                    .map(link -> {
+                        long t = System.currentTimeMillis();
+                        List<String> tags = tagRepo.findTagsForSubscription(chatId, link.id());
+                        metrics.recordRequestDuration("database", "tags", System.currentTimeMillis() - t);
+                        return new LinkResponse(link.id(), link.url(), tags);
+                    })
+                    .toList();
             return new ListLinksResponse(links, links.size());
         } finally {
             metrics.recordRequestDuration("database", "subscriptions", System.currentTimeMillis() - start);
@@ -131,7 +131,7 @@ public class SqlLinkService implements LinkService {
         long t2 = System.currentTimeMillis();
         try {
             var link = linkRepo.findByUrl(request.link())
-                .orElseThrow(() -> new LinkNotFoundException("Ссылка не найдена"));
+                    .orElseThrow(() -> new LinkNotFoundException("Ссылка не найдена"));
             return new LinkResponse(link.id(), link.url(), List.of());
         } finally {
             metrics.recordRequestDuration("database", "links", System.currentTimeMillis() - t2);

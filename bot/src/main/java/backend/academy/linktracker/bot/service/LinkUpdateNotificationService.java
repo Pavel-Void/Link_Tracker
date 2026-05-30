@@ -18,15 +18,15 @@ public class LinkUpdateNotificationService {
 
     public void dispatch(LinkUpdate update) {
         if (update.url() == null
-            || update.tgChatIds() == null
-            || update.tgChatIds().isEmpty()) {
+                || update.tgChatIds() == null
+                || update.tgChatIds().isEmpty()) {
             throw new IllegalArgumentException("Получено невалидное обновление");
         }
 
         String text = "Обновление по ссылке: " + update.url()
-            + (update.description() != null ? "\n" + update.description() : "")
-            + (update.author() != null ? "\nАвтор: " + update.author() : "")
-            + (update.priority() != null ? "\nПриоритет: " + update.priority() : "");
+                + (update.description() != null ? "\n" + update.description() : "")
+                + (update.author() != null ? "\nАвтор: " + update.author() : "")
+                + (update.priority() != null ? "\nПриоритет: " + update.priority() : "");
 
         update.tgChatIds().forEach(chatId -> {
             telegramBot.execute(new SendMessage(chatId.toString(), text));
@@ -34,9 +34,9 @@ public class LinkUpdateNotificationService {
         });
 
         log.atInfo()
-            .addKeyValue("event", "notification_dispatched")
-            .addKeyValue("url", update.url())
-            .addKeyValue("chats", update.tgChatIds())
-            .log("Уведомление отправлено в Telegram");
+                .addKeyValue("event", "notification_dispatched")
+                .addKeyValue("url", update.url())
+                .addKeyValue("chats", update.tgChatIds())
+                .log("Уведомление отправлено в Telegram");
     }
 }

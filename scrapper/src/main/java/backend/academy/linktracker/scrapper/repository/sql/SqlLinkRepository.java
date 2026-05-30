@@ -21,32 +21,32 @@ public class SqlLinkRepository {
 
     public long ensureLink(String url) {
         jdbc.sql("insert into links(url) values (:url) on conflict (url) do nothing")
-            .param("url", url)
-            .update();
+                .param("url", url)
+                .update();
 
         return jdbc.sql("select id from links where url = :url")
-            .param("url", url)
-            .query(Long.class)
-            .single();
+                .param("url", url)
+                .query(Long.class)
+                .single();
     }
 
     public Optional<LinkRow> findByUrl(String url) {
         return jdbc.sql("select id, url, last_checked_at from links where url = :url")
-            .param("url", url)
-            .query((rs, rn) -> new LinkRow(
-                rs.getLong("id"),
-                rs.getString("url"),
-                Optional.ofNullable(rs.getObject("last_checked_at", OffsetDateTime.class))
-                    .map(OffsetDateTime::toInstant)
-                    .orElse(null)))
-            .optional();
+                .param("url", url)
+                .query((rs, rn) -> new LinkRow(
+                        rs.getLong("id"),
+                        rs.getString("url"),
+                        Optional.ofNullable(rs.getObject("last_checked_at", OffsetDateTime.class))
+                                .map(OffsetDateTime::toInstant)
+                                .orElse(null)))
+                .optional();
     }
 
     public void updateLastChecked(long linkId, Instant time) {
         jdbc.sql("update links set last_checked_at = :t where id = :id")
-            .param("t", time == null ? null : OffsetDateTime.ofInstant(time, ZoneOffset.UTC))
-            .param("id", linkId)
-            .update();
+                .param("t", time == null ? null : OffsetDateTime.ofInstant(time, ZoneOffset.UTC))
+                .param("id", linkId)
+                .update();
     }
 
     public List<LinkRow> findForCheck(int limit) {
@@ -56,14 +56,14 @@ public class SqlLinkRepository {
             order by last_checked_at nulls first, id
             limit :limit
             """)
-            .param("limit", limit)
-            .query((rs, rn) -> new LinkRow(
-                rs.getLong("id"),
-                rs.getString("url"),
-                Optional.ofNullable(rs.getObject("last_checked_at", OffsetDateTime.class))
-                    .map(OffsetDateTime::toInstant)
-                    .orElse(null)))
-            .list();
+                .param("limit", limit)
+                .query((rs, rn) -> new LinkRow(
+                        rs.getLong("id"),
+                        rs.getString("url"),
+                        Optional.ofNullable(rs.getObject("last_checked_at", OffsetDateTime.class))
+                                .map(OffsetDateTime::toInstant)
+                                .orElse(null)))
+                .list();
     }
 
     public List<String> findAllUrls() {

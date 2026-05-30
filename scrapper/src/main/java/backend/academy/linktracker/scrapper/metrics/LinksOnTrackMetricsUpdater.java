@@ -19,9 +19,9 @@ public class LinksOnTrackMetricsUpdater {
     public void update() {
         List<String> urls = linksProvider.findAllUrls();
         Map<String, Long> byDomain = urls.stream()
-            .map(this::extractDomain)
-            .filter(d -> d != null && !d.isBlank())
-            .collect(Collectors.groupingBy(d -> d, Collectors.counting()));
+                .map(this::extractDomain)
+                .filter(d -> d != null && !d.isBlank())
+                .collect(Collectors.groupingBy(d -> d, Collectors.counting()));
 
         byDomain.forEach(metrics::setLinksOnTrack);
     }

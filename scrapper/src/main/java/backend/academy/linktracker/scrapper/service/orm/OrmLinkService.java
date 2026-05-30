@@ -42,12 +42,12 @@ public class OrmLinkService implements LinkService {
     private final ScrapperMetrics metrics;
 
     public OrmLinkService(
-        ChatJpaRepository chatRepo,
-        LinkJpaRepository linkRepo,
-        SubscriptionJpaRepository subRepo,
-        TagJpaRepository tagRepo,
-        SubscriptionTagJpaRepository subTagRepo,
-        ScrapperMetrics metrics) {
+            ChatJpaRepository chatRepo,
+            LinkJpaRepository linkRepo,
+            SubscriptionJpaRepository subRepo,
+            TagJpaRepository tagRepo,
+            SubscriptionTagJpaRepository subTagRepo,
+            ScrapperMetrics metrics) {
         this.chatRepo = chatRepo;
         this.linkRepo = linkRepo;
         this.subRepo = subRepo;
@@ -71,12 +71,12 @@ public class OrmLinkService implements LinkService {
             }
 
             var links = subs.stream()
-                .map(s -> {
-                    var link = s.getLink();
-                    var tags = tagsByLinkId.getOrDefault(link.getId(), List.of());
-                    return new LinkResponse(link.getId(), link.getUrl(), tags);
-                })
-                .toList();
+                    .map(s -> {
+                        var link = s.getLink();
+                        var tags = tagsByLinkId.getOrDefault(link.getId(), List.of());
+                        return new LinkResponse(link.getId(), link.getUrl(), tags);
+                    })
+                    .toList();
             return new ListLinksResponse(links, links.size());
         } finally {
             metrics.recordRequestDuration("database", "links", System.currentTimeMillis() - start);
@@ -89,11 +89,11 @@ public class OrmLinkService implements LinkService {
     public LinkResponse addLink(long chatId, AddLinkRequest request) {
         long start = System.currentTimeMillis();
         try {
-            ChatEntity chat = chatRepo.findById(chatId)
-                .orElseThrow(() -> new ChatNotFoundException("Чат не существует"));
+            ChatEntity chat =
+                    chatRepo.findById(chatId).orElseThrow(() -> new ChatNotFoundException("Чат не существует"));
 
-            LinkEntity link = linkRepo.findByUrl(request.link())
-                .orElseGet(() -> linkRepo.save(new LinkEntity(request.link())));
+            LinkEntity link =
+                    linkRepo.findByUrl(request.link()).orElseGet(() -> linkRepo.save(new LinkEntity(request.link())));
 
             SubscriptionId subId = new SubscriptionId(chatId, link.getId());
             if (subRepo.existsById(subId)) {
@@ -104,8 +104,7 @@ public class OrmLinkService implements LinkService {
 
             if (request.tags() != null) {
                 for (String tagName : request.tags()) {
-                    TagEntity tag = tagRepo.findByName(tagName)
-                        .orElseGet(() -> tagRepo.save(new TagEntity(tagName)));
+                    TagEntity tag = tagRepo.findByName(tagName).orElseGet(() -> tagRepo.save(new TagEntity(tagName)));
                     subTagRepo.save(new SubscriptionTagEntity(chatId, link.getId(), tag.getId()));
                 }
             }
@@ -124,7 +123,7 @@ public class OrmLinkService implements LinkService {
         long start = System.currentTimeMillis();
         try {
             LinkEntity link = linkRepo.findByUrl(request.link())
-                .orElseThrow(() -> new LinkNotFoundException("Ссылка не найдена"));
+                    .orElseThrow(() -> new LinkNotFoundException("Ссылка не найдена"));
 
             int deleted = subRepo.deleteByChatIdAndLinkId(chatId, link.getId());
             if (deleted == 0) {

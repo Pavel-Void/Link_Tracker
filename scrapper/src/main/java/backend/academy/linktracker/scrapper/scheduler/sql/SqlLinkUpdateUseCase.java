@@ -17,7 +17,8 @@ public class SqlLinkUpdateUseCase implements LinkUpdateUseCase {
     private final SqlSubscriptionRepository subRepo;
     private final ScrapperMetrics metrics;
 
-    public SqlLinkUpdateUseCase(SqlLinkRepository linkRepo, SqlSubscriptionRepository subRepo, ScrapperMetrics metrics) {
+    public SqlLinkUpdateUseCase(
+            SqlLinkRepository linkRepo, SqlSubscriptionRepository subRepo, ScrapperMetrics metrics) {
         this.linkRepo = linkRepo;
         this.subRepo = subRepo;
         this.metrics = metrics;
@@ -28,8 +29,8 @@ public class SqlLinkUpdateUseCase implements LinkUpdateUseCase {
         long start = System.currentTimeMillis();
         try {
             return linkRepo.findForCheck(limit).stream()
-                .map(l -> new LinkToCheck(l.id(), l.url(), l.lastCheckedAt()))
-                .toList();
+                    .map(l -> new LinkToCheck(l.id(), l.url(), l.lastCheckedAt()))
+                    .toList();
         } finally {
             metrics.recordRequestDuration("database", "links", System.currentTimeMillis() - start);
         }

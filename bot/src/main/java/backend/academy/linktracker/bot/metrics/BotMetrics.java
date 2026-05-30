@@ -16,37 +16,35 @@ public class BotMetrics {
 
     public void incCommandRequest(String command) {
         Counter.builder("command_requests_total")
-            .tag("command", command)
-            .register(registry)
-            .increment();
+                .tag("command", command)
+                .register(registry)
+                .increment();
     }
 
     public void recordCommandDuration(String scope, String scopeType, long millis) {
         Timer.builder("command_duration_ms")
-            .tag("scope", scope)
-            .tag("scope_type", scopeType)
-            .publishPercentileHistogram()
-            .serviceLevelObjectives(
-                Duration.ofMillis(50),
-                Duration.ofMillis(100),
-                Duration.ofMillis(250),
-                Duration.ofMillis(500),
-                Duration.ofMillis(1000),
-                Duration.ofMillis(2000))
-            .register(registry)
-            .record(millis, TimeUnit.MILLISECONDS);
+                .tag("scope", scope)
+                .tag("scope_type", scopeType)
+                .publishPercentileHistogram()
+                .serviceLevelObjectives(
+                        Duration.ofMillis(50),
+                        Duration.ofMillis(100),
+                        Duration.ofMillis(250),
+                        Duration.ofMillis(500),
+                        Duration.ofMillis(1000),
+                        Duration.ofMillis(2000))
+                .register(registry)
+                .record(millis, TimeUnit.MILLISECONDS);
     }
 
     public void incTelegramRequests() {
         Counter.builder("api_requests_total")
-            .tag("source", "telegram")
-            .register(registry)
-            .increment();
+                .tag("source", "telegram")
+                .register(registry)
+                .increment();
     }
 
     public void incSentNotification() {
-        Counter.builder("sent_notification_total")
-            .register(registry)
-            .increment();
+        Counter.builder("sent_notification_total").register(registry).increment();
     }
 }

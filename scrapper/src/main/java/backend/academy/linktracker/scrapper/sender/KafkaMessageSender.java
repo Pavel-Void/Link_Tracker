@@ -35,10 +35,10 @@ public class KafkaMessageSender implements MessageSender {
         }
 
         log.atInfo()
-            .addKeyValue("event", "outbox_event_saved")
-            .addKeyValue("topic", topic)
-            .addKeyValue("key", key)
-            .log("Событие сохранено в outbox");
+                .addKeyValue("event", "outbox_event_saved")
+                .addKeyValue("topic", topic)
+                .addKeyValue("key", key)
+                .log("Событие сохранено в outbox");
     }
 
     private String toPayload(LinkUpdate update) {
@@ -46,7 +46,7 @@ public class KafkaMessageSender implements MessageSender {
             String author = update.author() == null || update.author().isBlank() ? "unknown" : update.author();
 
             RawLinkUpdate raw =
-                new RawLinkUpdate(update.id(), update.url(), update.description(), author, update.tgChatIds());
+                    new RawLinkUpdate(update.id(), update.url(), update.description(), author, update.tgChatIds());
             return objectMapper.writeValueAsString(raw);
         } catch (JsonProcessingException e) {
             throw new IllegalStateException("Не удалось сериализовать RawLinkUpdate в JSON", e);

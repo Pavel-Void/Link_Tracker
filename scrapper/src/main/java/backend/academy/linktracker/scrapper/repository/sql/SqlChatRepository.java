@@ -14,10 +14,10 @@ public class SqlChatRepository {
 
     public boolean exists(long chatId) {
         Integer one = jdbc.sql("select 1 from chats where id = :id")
-            .param("id", chatId)
-            .query(Integer.class)
-            .optional()
-            .orElse(null);
+                .param("id", chatId)
+                .query(Integer.class)
+                .optional()
+                .orElse(null);
         return one != null;
     }
 

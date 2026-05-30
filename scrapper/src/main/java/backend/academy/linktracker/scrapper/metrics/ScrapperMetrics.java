@@ -16,30 +16,30 @@ public class ScrapperMetrics {
 
     public void incApiRequest(String source) {
         Counter.builder("api_requests_total")
-            .tag("source", source)
-            .register(registry)
-            .increment();
+                .tag("source", source)
+                .register(registry)
+                .increment();
     }
 
     public void recordRequestDuration(String scope, String scopeType, long millis) {
         Timer.builder("request_duration_ms")
-            .tag("scope", scope)
-            .tag("scope_type", scopeType)
-            .publishPercentileHistogram()
-            .serviceLevelObjectives(
-                Duration.ofMillis(50),
-                Duration.ofMillis(100),
-                Duration.ofMillis(250),
-                Duration.ofMillis(500),
-                Duration.ofMillis(1000),
-                Duration.ofMillis(2000))
-            .register(registry)
-            .record(millis, TimeUnit.MILLISECONDS);
+                .tag("scope", scope)
+                .tag("scope_type", scopeType)
+                .publishPercentileHistogram()
+                .serviceLevelObjectives(
+                        Duration.ofMillis(50),
+                        Duration.ofMillis(100),
+                        Duration.ofMillis(250),
+                        Duration.ofMillis(500),
+                        Duration.ofMillis(1000),
+                        Duration.ofMillis(2000))
+                .register(registry)
+                .record(millis, TimeUnit.MILLISECONDS);
     }
 
     public void setLinksOnTrack(String domain, double value) {
         Gauge.builder("links_on_track_total", () -> value)
-            .tag("tracked_source", domain)
-            .register(registry);
+                .tag("tracked_source", domain)
+                .register(registry);
     }
 }

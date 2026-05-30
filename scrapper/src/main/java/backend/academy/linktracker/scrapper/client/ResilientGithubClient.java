@@ -21,9 +21,9 @@ public class ResilientGithubClient {
         long start = System.currentTimeMillis();
         try {
             Supplier<List<GithubClient.GithubIssueResponse>> supplier = Retry.decorateSupplier(
-                httpRetry,
-                CircuitBreaker.decorateSupplier(
-                    httpCircuitBreaker, () -> delegate.getIssues(owner, repo, state, sinceIso)));
+                    httpRetry,
+                    CircuitBreaker.decorateSupplier(
+                            httpCircuitBreaker, () -> delegate.getIssues(owner, repo, state, sinceIso)));
             return supplier.get();
         } finally {
             metrics.recordRequestDuration("external_source", "github.com", System.currentTimeMillis() - start);
@@ -31,13 +31,13 @@ public class ResilientGithubClient {
     }
 
     public List<GithubClient.GithubPullResponse> getPulls(
-        String owner, String repo, String state, String sort, String direction) {
+            String owner, String repo, String state, String sort, String direction) {
         long start = System.currentTimeMillis();
         try {
             Supplier<List<GithubClient.GithubPullResponse>> supplier = Retry.decorateSupplier(
-                httpRetry,
-                CircuitBreaker.decorateSupplier(
-                    httpCircuitBreaker, () -> delegate.getPulls(owner, repo, state, sort, direction)));
+                    httpRetry,
+                    CircuitBreaker.decorateSupplier(
+                            httpCircuitBreaker, () -> delegate.getPulls(owner, repo, state, sort, direction)));
             return supplier.get();
         } finally {
             metrics.recordRequestDuration("external_source", "github.com", System.currentTimeMillis() - start);

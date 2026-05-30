@@ -22,10 +22,10 @@ public class OutboxEventRepository {
                 insert into notification_outbox(topic, message_key, payload)
                 values (:topic, :key, :payload)
                 """)
-            .param("topic", topic)
-            .param("key", key)
-            .param("payload", payload)
-            .update();
+                .param("topic", topic)
+                .param("key", key)
+                .param("payload", payload)
+                .update();
     }
 
     public void requeueStuckInProgress(Duration timeout) {
@@ -58,14 +58,14 @@ public class OutboxEventRepository {
                 where o.id = claimed.id
                 returning o.id, o.topic, o.message_key, o.payload, o.attempts
                 """)
-            .param("limit", limit)
-            .query((rs, ignored) -> new OutboxEvent(
-                rs.getLong("id"),
-                rs.getString("topic"),
-                rs.getString("message_key"),
-                rs.getString("payload"),
-                rs.getInt("attempts")))
-            .list();
+                .param("limit", limit)
+                .query((rs, ignored) -> new OutboxEvent(
+                        rs.getLong("id"),
+                        rs.getString("topic"),
+                        rs.getString("message_key"),
+                        rs.getString("payload"),
+                        rs.getInt("attempts")))
+                .list();
     }
 
     public void markSent(long id) {
@@ -88,11 +88,11 @@ public class OutboxEventRepository {
                     updated_at = now()
                 where id = :id
                 """)
-            .param("id", id)
-            .param("attempts", attempts)
-            .param("nextAttemptAt", OffsetDateTime.ofInstant(nextAttemptAt, ZoneOffset.UTC))
-            .param("error", error)
-            .update();
+                .param("id", id)
+                .param("attempts", attempts)
+                .param("nextAttemptAt", OffsetDateTime.ofInstant(nextAttemptAt, ZoneOffset.UTC))
+                .param("error", error)
+                .update();
     }
 
     public void markDead(long id, int attempts, String error) {
@@ -104,9 +104,9 @@ public class OutboxEventRepository {
                     updated_at = now()
                 where id = :id
                 """)
-            .param("id", id)
-            .param("attempts", attempts)
-            .param("error", error)
-            .update();
+                .param("id", id)
+                .param("attempts", attempts)
+                .param("error", error)
+                .update();
     }
 }

@@ -30,9 +30,9 @@ public class TelegramBotRunner {
             setMyCommands();
         } catch (Exception e) {
             log.atWarn()
-                .addKeyValue("event", "set_my_commands_failed")
-                .setCause(e)
-                .log("Не удалось задать команды бота (Telegram недоступен). Продолжаем запуск без setMyCommands()");
+                    .addKeyValue("event", "set_my_commands_failed")
+                    .setCause(e)
+                    .log("Не удалось задать команды бота (Telegram недоступен). Продолжаем запуск без setMyCommands()");
         }
 
         telegramBot.setUpdatesListener(this::handleUpdates);
@@ -47,9 +47,9 @@ public class TelegramBotRunner {
                 dispatcher.dispatch(u);
             } catch (Exception e) {
                 log.atError()
-                    .addKeyValue("event", "telegram_update_dispatch_failed")
-                    .setCause(e)
-                    .log("Ошибка при обработке апдейта Telegram");
+                        .addKeyValue("event", "telegram_update_dispatch_failed")
+                        .setCause(e)
+                        .log("Ошибка при обработке апдейта Telegram");
             }
         });
         return UpdatesListener.CONFIRMED_UPDATES_ALL;
@@ -61,15 +61,15 @@ public class TelegramBotRunner {
         BaseResponse response = telegramBot.execute(new SetMyCommands(commands));
         if (!response.isOk()) {
             log.atWarn()
-                .addKeyValue("event", "set_my_commands")
-                .addKeyValue("statusCode", response.errorCode())
-                .addKeyValue("description", response.description())
-                .log("Не удалось задать команды");
+                    .addKeyValue("event", "set_my_commands")
+                    .addKeyValue("statusCode", response.errorCode())
+                    .addKeyValue("description", response.description())
+                    .log("Не удалось задать команды");
         } else {
             log.atInfo()
-                .addKeyValue("event", "set_my_commands")
-                .addKeyValue("status", "ok")
-                .log("Набор команд установлен");
+                    .addKeyValue("event", "set_my_commands")
+                    .addKeyValue("status", "ok")
+                    .log("Набор команд установлен");
         }
     }
 }

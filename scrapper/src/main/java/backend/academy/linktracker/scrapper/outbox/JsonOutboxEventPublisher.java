@@ -19,9 +19,10 @@ public class JsonOutboxEventPublisher implements OutboxEventPublisher {
     @Override
     public CompletableFuture<Void> publishAsync(String topic, String key, LinkUpdate update) {
         long start = System.currentTimeMillis();
-        return kafkaTemplate.send(topic, key, update)
-            .thenAccept(ignored -> {})
-            .whenComplete((ignored, ex) ->
-                metrics.recordRequestDuration("external_source", "kafka", System.currentTimeMillis() - start));
+        return kafkaTemplate
+                .send(topic, key, update)
+                .thenAccept(ignored -> {})
+                .whenComplete((ignored, ex) ->
+                        metrics.recordRequestDuration("external_source", "kafka", System.currentTimeMillis() - start));
     }
 }

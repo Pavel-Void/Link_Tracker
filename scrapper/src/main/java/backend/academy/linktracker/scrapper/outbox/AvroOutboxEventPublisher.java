@@ -20,9 +20,9 @@ public class AvroOutboxEventPublisher implements OutboxEventPublisher {
     private final ScrapperMetrics metrics;
 
     public AvroOutboxEventPublisher(
-        KafkaTemplate<String, GenericRecord> avroKafkaTemplate,
-        @Qualifier("linkUpdateAvroSchema") Schema schema,
-        ScrapperMetrics metrics) {
+            KafkaTemplate<String, GenericRecord> avroKafkaTemplate,
+            @Qualifier("linkUpdateAvroSchema") Schema schema,
+            ScrapperMetrics metrics) {
         this.avroKafkaTemplate = avroKafkaTemplate;
         this.schema = schema;
         this.metrics = metrics;
@@ -31,10 +31,11 @@ public class AvroOutboxEventPublisher implements OutboxEventPublisher {
     @Override
     public CompletableFuture<Void> publishAsync(String topic, String key, LinkUpdate update) {
         long start = System.currentTimeMillis();
-        return avroKafkaTemplate.send(topic, key, toGenericRecord(update))
-            .thenAccept(ignored -> {})
-            .whenComplete((ignored, ex) ->
-                metrics.recordRequestDuration("external_source", "kafka", System.currentTimeMillis() - start));
+        return avroKafkaTemplate
+                .send(topic, key, toGenericRecord(update))
+                .thenAccept(ignored -> {})
+                .whenComplete((ignored, ex) ->
+                        metrics.recordRequestDuration("external_source", "kafka", System.currentTimeMillis() - start));
     }
 
     private GenericRecord toGenericRecord(LinkUpdate update) {

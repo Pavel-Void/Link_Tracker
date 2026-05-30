@@ -30,13 +30,13 @@ class KafkaMessageSenderTest {
 
         long id = System.nanoTime();
         LinkUpdate update =
-            new LinkUpdate(id, "https://github.com/acme/repo", "new release", "author", List.of(1L, 2L));
+                new LinkUpdate(id, "https://github.com/acme/repo", "new release", "author", List.of(1L, 2L));
 
         sender.send(update);
 
         String expectedKey = Long.toString(id);
         String expectedPayload = objectMapper.writeValueAsString(
-            new LinkUpdate(id, "https://github.com/acme/repo", "new release", "author", List.of(1L, 2L)));
+                new LinkUpdate(id, "https://github.com/acme/repo", "new release", "author", List.of(1L, 2L)));
 
         verify(outboxRepository).enqueue(eq(topic), eq(expectedKey), eq(expectedPayload));
         assertThat(expectedPayload).contains("\"id\":" + id).contains("\"tgChatIds\":[1,2]");

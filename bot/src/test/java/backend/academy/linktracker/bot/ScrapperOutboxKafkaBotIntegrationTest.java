@@ -111,7 +111,10 @@ class ScrapperOutboxKafkaBotIntegrationTest {
 
         scrapperKafkaMessageSender = new KafkaMessageSender(outboxRepository, kafkaProperties, OBJECT_MAPPER);
         outboxRelayScheduler = new OutboxRelayScheduler(
-            outboxRepository, new JsonOutboxEventPublisher(scrapperKafkaTemplate, metrics), outboxProperties, OBJECT_MAPPER);
+                outboxRepository,
+                new JsonOutboxEventPublisher(scrapperKafkaTemplate, metrics),
+                outboxProperties,
+                OBJECT_MAPPER);
     }
 
     @AfterEach
@@ -124,18 +127,18 @@ class ScrapperOutboxKafkaBotIntegrationTest {
     @Test
     void scrapperOutboxKafkaBot_happyPath_deliversNotification() {
         LinkUpdate update = new LinkUpdate(
-            System.nanoTime(),
-            "https://github.com/acme/outbox-repo",
-            "new commit from scrapper outbox",
-            "author",
-            List.of(12345L));
+                System.nanoTime(),
+                "https://github.com/acme/outbox-repo",
+                "new commit from scrapper outbox",
+                "author",
+                List.of(12345L));
 
         scrapperKafkaMessageSender.send(update);
         outboxRelayScheduler.publishPendingEvents();
         scrapperKafkaTemplate.flush();
 
         Awaitility.await().atMost(Duration.ofSeconds(15)).untilAsserted(() -> verify(telegramBot, atLeastOnce())
-            .execute(any()));
+                .execute(any()));
     }
 
     private KafkaTemplate<String, LinkUpdate> scrapperKafkaTemplate() {

@@ -17,13 +17,13 @@ public class ResilientStackoverflowClient {
     private final ScrapperMetrics metrics;
 
     public StackoverflowClient.StackoverflowQuestionsResponse getQuestion(
-        long id, String site, String key, String accessToken, String filter) {
+            long id, String site, String key, String accessToken, String filter) {
         long start = System.currentTimeMillis();
         try {
             Supplier<StackoverflowClient.StackoverflowQuestionsResponse> supplier = Retry.decorateSupplier(
-                httpRetry,
-                CircuitBreaker.decorateSupplier(
-                    httpCircuitBreaker, () -> delegate.getQuestion(id, site, key, accessToken, filter)));
+                    httpRetry,
+                    CircuitBreaker.decorateSupplier(
+                            httpCircuitBreaker, () -> delegate.getQuestion(id, site, key, accessToken, filter)));
             return supplier.get();
         } finally {
             metrics.recordRequestDuration("external_source", "stackoverflow.com", System.currentTimeMillis() - start);
@@ -31,13 +31,13 @@ public class ResilientStackoverflowClient {
     }
 
     public StackoverflowClient.StackoverflowAnswersResponse getAnswers(
-        long id, String site, String key, String accessToken, String filter) {
+            long id, String site, String key, String accessToken, String filter) {
         long start = System.currentTimeMillis();
         try {
             Supplier<StackoverflowClient.StackoverflowAnswersResponse> supplier = Retry.decorateSupplier(
-                httpRetry,
-                CircuitBreaker.decorateSupplier(
-                    httpCircuitBreaker, () -> delegate.getAnswers(id, site, key, accessToken, filter)));
+                    httpRetry,
+                    CircuitBreaker.decorateSupplier(
+                            httpCircuitBreaker, () -> delegate.getAnswers(id, site, key, accessToken, filter)));
             return supplier.get();
         } finally {
             metrics.recordRequestDuration("external_source", "stackoverflow.com", System.currentTimeMillis() - start);
@@ -45,13 +45,13 @@ public class ResilientStackoverflowClient {
     }
 
     public StackoverflowClient.StackoverflowCommentsResponse getComments(
-        long id, String site, String key, String accessToken, String filter) {
+            long id, String site, String key, String accessToken, String filter) {
         long start = System.currentTimeMillis();
         try {
             Supplier<StackoverflowClient.StackoverflowCommentsResponse> supplier = Retry.decorateSupplier(
-                httpRetry,
-                CircuitBreaker.decorateSupplier(
-                    httpCircuitBreaker, () -> delegate.getComments(id, site, key, accessToken, filter)));
+                    httpRetry,
+                    CircuitBreaker.decorateSupplier(
+                            httpCircuitBreaker, () -> delegate.getComments(id, site, key, accessToken, filter)));
             return supplier.get();
         } finally {
             metrics.recordRequestDuration("external_source", "stackoverflow.com", System.currentTimeMillis() - start);

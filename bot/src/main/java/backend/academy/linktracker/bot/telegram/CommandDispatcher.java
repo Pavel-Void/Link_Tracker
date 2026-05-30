@@ -32,18 +32,18 @@ public class CommandDispatcher {
 
         String command = message.text().trim().split("\\s+", 2)[0];
         log.atInfo()
-            .addKeyValue("event", "command_received")
-            .addKeyValue("command", command)
-            .addKeyValue("chatId", message.chat().id())
-            .log("Команда получена");
+                .addKeyValue("event", "command_received")
+                .addKeyValue("command", command)
+                .addKeyValue("chatId", message.chat().id())
+                .log("Команда получена");
 
         metrics.incCommandRequest(command);
 
         CommandHandler handler = handlers.stream()
-            .filter(h -> !(h instanceof UnknownCommandHandler))
-            .filter(h -> h.supports(command))
-            .findFirst()
-            .orElse(unknownHandler);
+                .filter(h -> !(h instanceof UnknownCommandHandler))
+                .filter(h -> h.supports(command))
+                .findFirst()
+                .orElse(unknownHandler);
 
         long start = System.currentTimeMillis();
         handler.handle(message);
