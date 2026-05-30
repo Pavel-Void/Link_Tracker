@@ -6,6 +6,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import backend.academy.linktracker.bot.metrics.BotMetrics;
 import backend.academy.linktracker.bot.telegram.CommandDispatcher;
 import backend.academy.linktracker.bot.telegram.CommandHandler;
 import backend.academy.linktracker.bot.telegram.UnknownCommandHandler;
@@ -24,12 +25,13 @@ class CommandDispatcherTest {
         CommandHandler help = mock(CommandHandler.class);
         UnknownCommandHandler unknown = mock(UnknownCommandHandler.class);
         DialogHandler dialogHandler = mock(DialogHandler.class);
+        BotMetrics metrics = mock(BotMetrics.class);
 
         when(start.supports("/start")).thenReturn(true);
         when(help.supports("/start")).thenReturn(false);
         when(dialogHandler.handle(any())).thenReturn(false);
 
-        CommandDispatcher dispatcher = new CommandDispatcher(List.of(start, help), unknown, dialogHandler);
+        CommandDispatcher dispatcher = new CommandDispatcher(List.of(start, help), unknown, dialogHandler, metrics);
 
         Update update = updateWithText("/start");
         dispatcher.dispatch(update);
@@ -45,12 +47,13 @@ class CommandDispatcherTest {
         CommandHandler help = mock(CommandHandler.class);
         UnknownCommandHandler unknown = mock(UnknownCommandHandler.class);
         DialogHandler dialogHandler = mock(DialogHandler.class);
+        BotMetrics metrics = mock(BotMetrics.class);
 
         when(start.supports("/help")).thenReturn(false);
         when(help.supports("/help")).thenReturn(true);
         when(dialogHandler.handle(any())).thenReturn(false);
 
-        CommandDispatcher dispatcher = new CommandDispatcher(List.of(start, help), unknown, dialogHandler);
+        CommandDispatcher dispatcher = new CommandDispatcher(List.of(start, help), unknown, dialogHandler, metrics);
 
         Update update = updateWithText("/help");
         dispatcher.dispatch(update);
@@ -66,12 +69,13 @@ class CommandDispatcherTest {
         CommandHandler help = mock(CommandHandler.class);
         UnknownCommandHandler unknown = mock(UnknownCommandHandler.class);
         DialogHandler dialogHandler = mock(DialogHandler.class);
+        BotMetrics metrics = mock(BotMetrics.class);
 
         when(start.supports("/abracadabra")).thenReturn(false);
         when(help.supports("/abracadabra")).thenReturn(false);
         when(dialogHandler.handle(any())).thenReturn(false);
 
-        CommandDispatcher dispatcher = new CommandDispatcher(List.of(start, help), unknown, dialogHandler);
+        CommandDispatcher dispatcher = new CommandDispatcher(List.of(start, help), unknown, dialogHandler, metrics);
 
         Update update = updateWithText("/abracadabra");
         dispatcher.dispatch(update);
@@ -86,8 +90,9 @@ class CommandDispatcherTest {
         CommandHandler start = mock(CommandHandler.class);
         UnknownCommandHandler unknown = mock(UnknownCommandHandler.class);
         DialogHandler dialogHandler = mock(DialogHandler.class);
+        BotMetrics metrics = mock(BotMetrics.class);
 
-        CommandDispatcher dispatcher = new CommandDispatcher(List.of(start), unknown, dialogHandler);
+        CommandDispatcher dispatcher = new CommandDispatcher(List.of(start), unknown, dialogHandler, metrics);
 
         Update noMessage = mock(Update.class);
         when(noMessage.message()).thenReturn(null);
@@ -115,10 +120,11 @@ class CommandDispatcherTest {
         CommandHandler start = mock(CommandHandler.class);
         UnknownCommandHandler unknown = mock(UnknownCommandHandler.class);
         DialogHandler dialogHandler = mock(DialogHandler.class);
+        BotMetrics metrics = mock(BotMetrics.class);
 
         when(dialogHandler.handle(any())).thenReturn(true);
 
-        CommandDispatcher dispatcher = new CommandDispatcher(List.of(start), unknown, dialogHandler);
+        CommandDispatcher dispatcher = new CommandDispatcher(List.of(start), unknown, dialogHandler, metrics);
 
         Update update = updateWithText("/start");
         dispatcher.dispatch(update);

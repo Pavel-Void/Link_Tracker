@@ -7,6 +7,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import backend.academy.linktracker.scrapper.dto.LinkUpdate;
+import backend.academy.linktracker.scrapper.metrics.ScrapperMetrics;
 import backend.academy.linktracker.scrapper.outbox.OutboxEventPublisher;
 import backend.academy.linktracker.scrapper.outbox.OutboxEventRepository;
 import backend.academy.linktracker.scrapper.outbox.OutboxRelayScheduler;
@@ -40,9 +41,11 @@ class OutboxRelaySchedulerTest {
         properties.setRequeueInProgressAfterSeconds(300);
         objectMapper = new ObjectMapper();
         when(publisher.publishAsync(Mockito.anyString(), Mockito.anyString(), Mockito.any()))
-                .thenReturn(CompletableFuture.completedFuture(null));
+            .thenReturn(CompletableFuture.completedFuture(null));
 
-        scheduler = new OutboxRelayScheduler(repository, publisher, properties, objectMapper);
+        ScrapperMetrics metrics = Mockito.mock(ScrapperMetrics.class);
+
+        scheduler = new OutboxRelayScheduler(repository, publisher, properties, objectMapper, metrics);
     }
 
     @Test
@@ -72,7 +75,7 @@ class OutboxRelaySchedulerTest {
 
         when(repository.claimPendingBatch(anyInt())).thenReturn(List.of(event));
         when(publisher.publishAsync(eq("link.raw-updates"), eq("2"), eq(update)))
-                .thenReturn(CompletableFuture.failedFuture(new RuntimeException("Kafka unavailable")));
+            .thenReturn(CompletableFuture.failedFuture(new RuntimeException("Kafka unavailable")));
 
         scheduler.publishPendingEvents();
 
@@ -91,7 +94,7 @@ class OutboxRelaySchedulerTest {
 
         when(repository.claimPendingBatch(anyInt())).thenReturn(List.of(event));
         when(publisher.publishAsync(eq("link.raw-updates"), eq("3"), eq(update)))
-                .thenReturn(CompletableFuture.failedFuture(new RuntimeException("Kafka unavailable")));
+            .thenReturn(CompletableFuture.failedFuture(new RuntimeException("Kafka unavailable")));
 
         scheduler.publishPendingEvents();
 
@@ -116,17 +119,17 @@ class OutboxRelaySchedulerTest {
         LinkUpdate first = new LinkUpdate(11L, "https://github.com/acme/repo-1", "a", "author", List.of(100L));
         LinkUpdate second = new LinkUpdate(12L, "https://github.com/acme/repo-2", "b", "author", List.of(100L));
         var event1 = new OutboxEventRepository.OutboxEvent(
-                101L, "link.raw-updates", "11", objectMapper.writeValueAsString(first), 0);
+            101L, "link.raw-updates", "11", objectMapper.writeValueAsString(first), 0);
         var event2 = new OutboxEventRepository.OutboxEvent(
-                102L, "link.raw-updates", "12", objectMapper.writeValueAsString(second), 0);
+            102L, "link.raw-updates", "12", objectMapper.writeValueAsString(second), 0);
         var firstFuture = new CompletableFuture<Void>();
         var secondFuture = new CompletableFuture<Void>();
 
         when(repository.claimPendingBatch(anyInt())).thenReturn(List.of(event1, event2));
         when(publisher.publishAsync(eq("link.raw-updates"), eq("11"), eq(first)))
-                .thenReturn(firstFuture);
+            .thenReturn(firstFuture);
         when(publisher.publishAsync(eq("link.raw-updates"), eq("12"), eq(second)))
-                .thenReturn(secondFuture);
+            .thenReturn(secondFuture);
 
         Thread schedulerThread = new Thread(scheduler::publishPendingEvents);
         schedulerThread.start();

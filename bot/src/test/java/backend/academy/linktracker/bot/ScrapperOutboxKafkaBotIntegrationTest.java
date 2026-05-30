@@ -7,6 +7,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import backend.academy.linktracker.scrapper.dto.LinkUpdate;
+import backend.academy.linktracker.scrapper.metrics.ScrapperMetrics;
 import backend.academy.linktracker.scrapper.outbox.JsonOutboxEventPublisher;
 import backend.academy.linktracker.scrapper.outbox.OutboxEventRepository;
 import backend.academy.linktracker.scrapper.outbox.OutboxRelayScheduler;
@@ -26,6 +27,7 @@ import org.awaitility.Awaitility;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.Mockito;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
@@ -102,12 +104,14 @@ class ScrapperOutboxKafkaBotIntegrationTest {
         outboxProperties.setRetryBackoffMs(100);
         outboxProperties.setRequeueInProgressAfterSeconds(30);
 
-        OutboxEventRepository outboxRepository = new OutboxEventRepository(jdbcClient);
+        ScrapperMetrics metrics = Mockito.mock(ScrapperMetrics.class);
+
+        OutboxEventRepository outboxRepository = new OutboxEventRepository(jdbcClient, metrics);
         scrapperKafkaTemplate = scrapperKafkaTemplate();
 
         scrapperKafkaMessageSender = new KafkaMessageSender(outboxRepository, kafkaProperties, OBJECT_MAPPER);
         outboxRelayScheduler = new OutboxRelayScheduler(
-                outboxRepository, new JsonOutboxEventPublisher(scrapperKafkaTemplate), outboxProperties, OBJECT_MAPPER);
+            outboxRepository, new JsonOutboxEventPublisher(scrapperKafkaTemplate, metrics), outboxProperties, OBJECT_MAPPER);
     }
 
     @AfterEach
@@ -120,18 +124,18 @@ class ScrapperOutboxKafkaBotIntegrationTest {
     @Test
     void scrapperOutboxKafkaBot_happyPath_deliversNotification() {
         LinkUpdate update = new LinkUpdate(
-                System.nanoTime(),
-                "https://github.com/acme/outbox-repo",
-                "new commit from scrapper outbox",
-                "author",
-                List.of(12345L));
+            System.nanoTime(),
+            "https://github.com/acme/outbox-repo",
+            "new commit from scrapper outbox",
+            "author",
+            List.of(12345L));
 
         scrapperKafkaMessageSender.send(update);
         outboxRelayScheduler.publishPendingEvents();
         scrapperKafkaTemplate.flush();
 
         Awaitility.await().atMost(Duration.ofSeconds(15)).untilAsserted(() -> verify(telegramBot, atLeastOnce())
-                .execute(any()));
+            .execute(any()));
     }
 
     private KafkaTemplate<String, LinkUpdate> scrapperKafkaTemplate() {
