@@ -2,6 +2,7 @@ package backend.academy.linktracker.scrapper.controller;
 
 import backend.academy.linktracker.scrapper.exception.ChatAlreadyRegisteredException;
 import backend.academy.linktracker.scrapper.exception.ChatNotFoundException;
+import backend.academy.linktracker.scrapper.metrics.ScrapperMetrics;
 import backend.academy.linktracker.scrapper.service.ChatService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -22,31 +23,36 @@ public class TgChatController {
     private static final String CHAT_ID = "chatId";
 
     private final ChatService chatService;
+    private final ScrapperMetrics metrics;
 
     @PostMapping("/{id}")
     public ResponseEntity<Void> registerChat(@PathVariable long id) {
+        metrics.incApiRequest("tg_chat_register");
+
         if (chatService.isRegistered(id)) {
             log.atWarn()
-                    .addKeyValue(EVENT, "register_chat_conflict")
-                    .addKeyValue(CHAT_ID, id)
-                    .log("Чат уже зарегистрирован");
+                .addKeyValue(EVENT, "register_chat_conflict")
+                .addKeyValue(CHAT_ID, id)
+                .log("Чат уже зарегистрирован");
             throw new ChatAlreadyRegisteredException("Чат уже зарегистрирован");
         }
         log.atInfo()
-                .addKeyValue(EVENT, "register_chat")
-                .addKeyValue(CHAT_ID, id)
-                .log("Регистрация чата");
+            .addKeyValue(EVENT, "register_chat")
+            .addKeyValue(CHAT_ID, id)
+            .log("Регистрация чата");
         chatService.register(id);
         return ResponseEntity.ok().build();
     }
 
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> deleteChat(@PathVariable long id) {
+        metrics.incApiRequest("tg_chat_delete");
+
         if (!chatService.isRegistered(id)) {
             log.atWarn()
-                    .addKeyValue(EVENT, "delete_chat_not_found")
-                    .addKeyValue(CHAT_ID, id)
-                    .log("Чат не найден при удалении");
+                .addKeyValue(EVENT, "delete_chat_not_found")
+                .addKeyValue(CHAT_ID, id)
+                .log("Чат не найден при удалении");
             throw new ChatNotFoundException("Чат не существует");
         }
         log.atInfo().addKeyValue(EVENT, "delete_chat").addKeyValue(CHAT_ID, id).log("Удаление чата");

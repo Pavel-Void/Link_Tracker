@@ -1,6 +1,9 @@
 package backend.academy.linktracker.scrapper.scheduler;
 
+import backend.academy.linktracker.scrapper.metrics.ScrapperMetrics;
+import backend.academy.linktracker.scrapper.scheduler.handler.GithubLinkHandler;
 import backend.academy.linktracker.scrapper.scheduler.handler.LinkHandler;
+import backend.academy.linktracker.scrapper.scheduler.handler.StackoverflowLinkHandler;
 import java.time.Instant;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
@@ -11,6 +14,7 @@ import org.springframework.stereotype.Service;
 public class LinkCheckerService {
 
     private final List<LinkHandler> handlers;
+    private final ScrapperMetrics metrics;
 
     public List<LinkEvent> check(String url, Instant sinceExclusive) {
         if (sinceExclusive == null) sinceExclusive = Instant.EPOCH;
@@ -19,9 +23,25 @@ public class LinkCheckerService {
 
         for (LinkHandler handler : handlers) {
             if (handler.supports(url)) {
-                return handler.check(url, sinceExclusive);
+                long start = System.currentTimeMillis();
+                try {
+                    return handler.check(url, sinceExclusive);
+                } finally {
+                    String scopeType = resolveSource(handler);
+                    metrics.recordRequestDuration("external_source", scopeType, System.currentTimeMillis() - start);
+                }
             }
         }
         return List.of();
+    }
+
+    private String resolveSource(LinkHandler handler) {
+        if (handler instanceof GithubLinkHandler) {
+            return "github.com";
+        }
+        if (handler instanceof StackoverflowLinkHandler) {
+            return "stackoverflow.com";
+        }
+        return "unknown";
     }
 }
