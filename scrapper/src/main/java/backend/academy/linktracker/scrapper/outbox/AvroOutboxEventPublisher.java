@@ -1,6 +1,7 @@
 package backend.academy.linktracker.scrapper.outbox;
 
 import backend.academy.linktracker.scrapper.dto.LinkUpdate;
+import backend.academy.linktracker.scrapper.metrics.ScrapperMetrics;
 import java.util.concurrent.CompletableFuture;
 import org.apache.avro.Schema;
 import org.apache.avro.generic.GenericData;
@@ -16,16 +17,24 @@ public class AvroOutboxEventPublisher implements OutboxEventPublisher {
 
     private final KafkaTemplate<String, GenericRecord> avroKafkaTemplate;
     private final Schema schema;
+    private final ScrapperMetrics metrics;
 
     public AvroOutboxEventPublisher(
-            KafkaTemplate<String, GenericRecord> avroKafkaTemplate, @Qualifier("linkUpdateAvroSchema") Schema schema) {
+        KafkaTemplate<String, GenericRecord> avroKafkaTemplate,
+        @Qualifier("linkUpdateAvroSchema") Schema schema,
+        ScrapperMetrics metrics) {
         this.avroKafkaTemplate = avroKafkaTemplate;
         this.schema = schema;
+        this.metrics = metrics;
     }
 
     @Override
     public CompletableFuture<Void> publishAsync(String topic, String key, LinkUpdate update) {
-        return avroKafkaTemplate.send(topic, key, toGenericRecord(update)).thenApply(ignored -> null);
+        long start = System.currentTimeMillis();
+        return avroKafkaTemplate.send(topic, key, toGenericRecord(update))
+            .thenAccept(ignored -> {})
+            .whenComplete((ignored, ex) ->
+                metrics.recordRequestDuration("external_source", "kafka", System.currentTimeMillis() - start));
     }
 
     private GenericRecord toGenericRecord(LinkUpdate update) {

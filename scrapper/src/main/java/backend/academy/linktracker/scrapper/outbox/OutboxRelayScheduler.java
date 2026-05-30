@@ -1,6 +1,7 @@
 package backend.academy.linktracker.scrapper.outbox;
 
 import backend.academy.linktracker.scrapper.dto.LinkUpdate;
+import backend.academy.linktracker.scrapper.metrics.ScrapperMetrics;
 import backend.academy.linktracker.scrapper.properties.OutboxProperties;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.time.Duration;
@@ -24,13 +25,26 @@ public class OutboxRelayScheduler {
     private final OutboxEventPublisher outboxEventPublisher;
     private final OutboxProperties outboxProperties;
     private final ObjectMapper objectMapper;
+    private final ScrapperMetrics metrics;
 
     @Scheduled(fixedDelayString = "${app.kafka.outbox.poll-interval-ms:1000}")
     public void publishPendingEvents() {
-        outboxRepository.requeueStuckInProgress(
+        long t1 = System.currentTimeMillis();
+        try {
+            outboxRepository.requeueStuckInProgress(
                 Duration.ofSeconds(outboxProperties.getRequeueInProgressAfterSeconds()));
+        } finally {
+            metrics.recordRequestDuration("database", "notification_outbox", System.currentTimeMillis() - t1);
+        }
 
-        var events = outboxRepository.claimPendingBatch(outboxProperties.getBatchSize());
+        long t2 = System.currentTimeMillis();
+        List<OutboxEventRepository.OutboxEvent> events;
+        try {
+            events = outboxRepository.claimPendingBatch(outboxProperties.getBatchSize());
+        } finally {
+            metrics.recordRequestDuration("database", "notification_outbox", System.currentTimeMillis() - t2);
+        }
+
         if (events.isEmpty()) {
             return;
         }
@@ -41,8 +55,8 @@ public class OutboxRelayScheduler {
         }
 
         CompletableFuture.allOf(
-                        dispatches.stream().map(BatchDispatch::awaitableFuture).toArray(CompletableFuture[]::new))
-                .join();
+                dispatches.stream().map(BatchDispatch::awaitableFuture).toArray(CompletableFuture[]::new))
+            .join();
         dispatches.forEach(this::completeDispatch);
     }
 
@@ -50,7 +64,7 @@ public class OutboxRelayScheduler {
         try {
             LinkUpdate update = objectMapper.readValue(event.payload(), LinkUpdate.class);
             CompletableFuture<Void> publishFuture =
-                    outboxEventPublisher.publishAsync(event.topic(), event.messageKey(), update);
+                outboxEventPublisher.publishAsync(event.topic(), event.messageKey(), update);
             return new BatchDispatch(event, publishFuture, publishFuture.exceptionally(_ -> null));
         } catch (Exception e) {
             CompletableFuture<Void> failed = new CompletableFuture<>();
@@ -64,33 +78,52 @@ public class OutboxRelayScheduler {
         int nextAttempt = event.attempts() + 1;
         try {
             dispatch.publishFuture().join();
-            outboxRepository.markSent(event.id());
+
+            long t1 = System.currentTimeMillis();
+            try {
+                outboxRepository.markSent(event.id());
+            } finally {
+                metrics.recordRequestDuration("database", "notification_outbox", System.currentTimeMillis() - t1);
+            }
         } catch (Exception e) {
             if (nextAttempt >= outboxProperties.getMaxAttempts()) {
-                outboxRepository.markDead(event.id(), nextAttempt, shorten(e.getMessage()));
+                long t2 = System.currentTimeMillis();
+                try {
+                    outboxRepository.markDead(event.id(), nextAttempt, shorten(e.getMessage()));
+                } finally {
+                    metrics.recordRequestDuration("database", "notification_outbox", System.currentTimeMillis() - t2);
+                }
+
                 log.atError()
-                        .addKeyValue("event", "outbox_delivery_dead")
-                        .addKeyValue("outboxId", event.id())
-                        .setCause(e)
-                        .log("Событие outbox помечено как DEAD после исчерпания попыток");
+                    .addKeyValue("event", "outbox_delivery_dead")
+                    .addKeyValue("outboxId", event.id())
+                    .setCause(e)
+                    .log("Событие outbox помечено как DEAD после исчерпания попыток");
                 return;
             }
 
             Instant nextAttemptAt = Instant.now().plusMillis(outboxProperties.getRetryBackoffMs());
-            outboxRepository.markRetry(event.id(), nextAttempt, nextAttemptAt, shorten(e.getMessage()));
+
+            long t3 = System.currentTimeMillis();
+            try {
+                outboxRepository.markRetry(event.id(), nextAttempt, nextAttemptAt, shorten(e.getMessage()));
+            } finally {
+                metrics.recordRequestDuration("database", "notification_outbox", System.currentTimeMillis() - t3);
+            }
+
             log.atWarn()
-                    .addKeyValue("event", "outbox_delivery_retry")
-                    .addKeyValue("outboxId", event.id())
-                    .addKeyValue("attempt", nextAttempt)
-                    .setCause(e)
-                    .log("Не удалось доставить outbox-событие, запланирован повтор");
+                .addKeyValue("event", "outbox_delivery_retry")
+                .addKeyValue("outboxId", event.id())
+                .addKeyValue("attempt", nextAttempt)
+                .setCause(e)
+                .log("Не удалось доставить outbox-событие, запланирован повтор");
         }
     }
 
     private record BatchDispatch(
-            OutboxEventRepository.OutboxEvent event,
-            CompletableFuture<Void> publishFuture,
-            CompletableFuture<Void> awaitableFuture) {}
+        OutboxEventRepository.OutboxEvent event,
+        CompletableFuture<Void> publishFuture,
+        CompletableFuture<Void> awaitableFuture) {}
 
     private String shorten(String text) {
         if (text == null || text.isBlank()) {

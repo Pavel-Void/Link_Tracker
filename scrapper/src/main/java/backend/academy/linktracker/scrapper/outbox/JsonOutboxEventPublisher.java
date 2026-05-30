@@ -1,6 +1,7 @@
 package backend.academy.linktracker.scrapper.outbox;
 
 import backend.academy.linktracker.scrapper.dto.LinkUpdate;
+import backend.academy.linktracker.scrapper.metrics.ScrapperMetrics;
 import java.util.concurrent.CompletableFuture;
 import lombok.RequiredArgsConstructor;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -13,9 +14,14 @@ import org.springframework.stereotype.Component;
 public class JsonOutboxEventPublisher implements OutboxEventPublisher {
 
     private final KafkaTemplate<String, LinkUpdate> kafkaTemplate;
+    private final ScrapperMetrics metrics;
 
     @Override
     public CompletableFuture<Void> publishAsync(String topic, String key, LinkUpdate update) {
-        return kafkaTemplate.send(topic, key, update).thenApply(ignored -> null);
+        long start = System.currentTimeMillis();
+        return kafkaTemplate.send(topic, key, update)
+            .thenAccept(ignored -> {})
+            .whenComplete((ignored, ex) ->
+                metrics.recordRequestDuration("external_source", "kafka", System.currentTimeMillis() - start));
     }
 }

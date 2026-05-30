@@ -1,5 +1,6 @@
 package backend.academy.linktracker.scrapper.service.sql;
 
+import backend.academy.linktracker.scrapper.metrics.ScrapperMetrics;
 import backend.academy.linktracker.scrapper.repository.sql.SqlChatRepository;
 import backend.academy.linktracker.scrapper.service.ChatService;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -10,23 +11,40 @@ import org.springframework.stereotype.Service;
 public class SqlChatService implements ChatService {
 
     private final SqlChatRepository repo;
+    private final ScrapperMetrics metrics;
 
-    public SqlChatService(SqlChatRepository repo) {
+    public SqlChatService(SqlChatRepository repo, ScrapperMetrics metrics) {
         this.repo = repo;
+        this.metrics = metrics;
     }
 
     @Override
     public void register(long chatId) {
-        repo.insert(chatId);
+        long start = System.currentTimeMillis();
+        try {
+            repo.insert(chatId);
+        } finally {
+            metrics.recordRequestDuration("database", "chats", System.currentTimeMillis() - start);
+        }
     }
 
     @Override
     public void delete(long chatId) {
-        repo.delete(chatId);
+        long start = System.currentTimeMillis();
+        try {
+            repo.delete(chatId);
+        } finally {
+            metrics.recordRequestDuration("database", "chats", System.currentTimeMillis() - start);
+        }
     }
 
     @Override
     public boolean isRegistered(long chatId) {
-        return repo.exists(chatId);
+        long start = System.currentTimeMillis();
+        try {
+            return repo.exists(chatId);
+        } finally {
+            metrics.recordRequestDuration("database", "chats", System.currentTimeMillis() - start);
+        }
     }
 }
