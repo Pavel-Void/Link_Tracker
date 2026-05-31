@@ -1,0 +1,34 @@
+# RED: RPS
+sum(rate(http_server_requests_seconds_count{application="$app"}[5m])) by (application)
+
+# RED: 5xx error rate
+sum(rate(http_server_requests_seconds_count{application="$app", status=~"5.."}[5m])) by (application)
+
+# RED: p95 latency
+histogram_quantile(0.95, sum(rate(http_server_requests_seconds_bucket{application="$app"}[5m])) by (le))
+
+# Memory (heap/nonheap)
+avg(jvm_memory_used_bytes{application="$app", area="heap"}) by (application)
+avg(jvm_memory_used_bytes{application="$app", area="nonheap"}) by (application)
+
+# Scrapper: links on track by domain
+links_on_track_total{application="scrapper"} by (tracked_source)
+
+# Scrapper: scrape duration percentiles by source
+histogram_quantile(0.5, sum(rate(request_duration_ms_bucket{application="scrapper", scope="external_source"}[5m])) by (le, scope_type))
+histogram_quantile(0.95, sum(rate(request_duration_ms_bucket{application="scrapper", scope="external_source"}[5m])) by (le, scope_type))
+histogram_quantile(0.99, sum(rate(request_duration_ms_bucket{application="scrapper", scope="external_source"}[5m])) by (le, scope_type))
+
+# Bot: command processing percentiles
+histogram_quantile(0.5, sum(rate(command_duration_ms_bucket{application="bot"}[5m])) by (le, scope_type))
+histogram_quantile(0.95, sum(rate(command_duration_ms_bucket{application="bot"}[5m])) by (le, scope_type))
+histogram_quantile(0.99, sum(rate(command_duration_ms_bucket{application="bot"}[5m])) by (le, scope_type))
+
+# Bot: Telegram requests
+sum(rate(api_requests_total{application="bot", source="telegram"}[5m])) by (application)
+
+# Bot: sent notifications
+sum(rate(sent_notification_total{application="bot"}[5m])) by (application)
+
+# Scrapper: API requests
+sum(rate(api_requests_total{application="scrapper"}[5m])) by (source)

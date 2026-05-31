@@ -206,6 +206,28 @@ services:
       - "3000:3000"
     volumes:
       - grafana-data:/var/lib/grafana
+
+  bot:
+    build:
+      context: bot
+      dockerfile: Dockerfile
+    env_file:
+      - ./bot/.env
+
+  scrapper:
+    build:
+      context: scrapper
+      dockerfile: Dockerfile
+    env_file:
+      - ./scrapper/.env
+
+  ai-agent:
+    build:
+      context: ai-agent
+      dockerfile: Dockerfile
+    env_file:
+      - ./ai-agent/.env
+
 volumes:
   link-tracker-postgres-data:
   valkey-master-data:
