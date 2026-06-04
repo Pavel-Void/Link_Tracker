@@ -1,15 +1,15 @@
 # RED: RPS
-sum(rate(http_server_requests_seconds_count{application="$app"}[5m])) by (application)
+sum(rate(http_server_requests_seconds_count{application=~"$app"}[5m])) by (application)
 
 # RED: 5xx error rate
-sum(rate(http_server_requests_seconds_count{application="$app", status=~"5.."}[5m])) by (application)
+sum(rate(http_server_requests_seconds_count{application=~"$app", status=~"5.."}[5m])) by (application)
 
 # RED: p95 latency
-histogram_quantile(0.95, sum(rate(http_server_requests_seconds_bucket{application="$app"}[5m])) by (le))
+histogram_quantile(0.95, sum(rate(http_server_requests_seconds_bucket{application=~"$app"}[5m])) by (le))
 
 # Memory (heap/nonheap)
-avg(jvm_memory_used_bytes{application="$app", area="heap"}) by (application)
-avg(jvm_memory_used_bytes{application="$app", area="nonheap"}) by (application)
+avg(jvm_memory_used_bytes{application=~"$app", area="heap"}) by (application)
+avg(jvm_memory_used_bytes{application=~"$app", area="nonheap"}) by (application)
 
 # Scrapper: links on track by domain
 links_on_track_total{application="scrapper"} by (tracked_source)

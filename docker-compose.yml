@@ -207,26 +207,57 @@ services:
     volumes:
       - grafana-data:/var/lib/grafana
 
-  bot:
-    build:
-      context: bot
-      dockerfile: Dockerfile
-    env_file:
-      - ./bot/.env
-
-  scrapper:
-    build:
-      context: scrapper
-      dockerfile: Dockerfile
-    env_file:
-      - ./scrapper/.env
-
-  ai-agent:
-    build:
-      context: ai-agent
-      dockerfile: Dockerfile
-    env_file:
-      - ./ai-agent/.env
+#  bot:
+#    build:
+#      context: ./bot
+#      dockerfile: Dockerfile
+#    env_file:
+#      - ./bot/.env
+#    ports:
+#      - "8080:8080"
+#      - "8011:8011"
+#    dns:
+#      - 8.8.8.8
+#      - 1.1.1.1
+#    networks:
+#      - default
+#
+#  scrapper:
+#    depends_on:
+#      postgres:
+#        condition: service_healthy
+#    build:
+#      context: ./scrapper
+#      dockerfile: Dockerfile
+#    env_file:
+#      - ./scrapper/.env
+#    ports:
+#      - "8081:8081"
+#    dns:
+#      - 8.8.8.8
+#      - 1.1.1.1
+#    networks:
+#      - default
+#
+#  ai-agent:
+#    build:
+#      context: ./ai-agent
+#      dockerfile: Dockerfile
+#    env_file:
+#      - ./ai-agent/.env
+#    ports:
+#      - "8082:8082"
+#    dns:
+#      - 8.8.8.8
+#      - 1.1.1.1
+#    networks:
+#      - default
+#
+#networks:
+#  default:
+#    driver: bridge
+#    driver_opts:
+#      com.docker.driver.mtu: 1500
 
 volumes:
   link-tracker-postgres-data:
