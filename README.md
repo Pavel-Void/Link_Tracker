@@ -1,14 +1,17 @@
 # LinkTracker
 
-LinkTracker — система из двух сервисов:
+LinkTracker — система из трёх сервисов:
 - **bot** (порт `8080`) — Telegram-бот, принимает команды пользователя и показывает уведомления.
-- **scrapper** (порт `8081`) — хранит подписки на ссылки, периодически проверяет обновления и отправляет уведомления в `bot`.
+- **scrapper** (порт `8081`) — хранит подписки на ссылки, периодически проверяет обновления и отправляет их в Kafka.
+- **ai-agent** (порт `8082`) — интеллектуальный посредник, который фильтрует, группирует и суммаризирует обновления перед отправкой в бот.
 
 ## Архитектура
 
 - Пользователь общается с **bot** через Telegram.
 - **bot** обращается к **scrapper** по HTTP (`APP_SCRAPPER_BASE_URL`).
-- **scrapper** хранит данные в PostgreSQL и отправляет события в **bot**:
+- **scrapper** хранит данные в PostgreSQL и отправляет сырые события в Kafka (топик `link.raw-updates`).
+- **ai-agent** считывает сырые обновления, обрабатывает их и отправляет результат в Kafka (топик `link.processed-updates`).
+- **bot** считывает обработанные сообщения и отправляет уведомления пользователю:
   - по умолчанию через Kafka (`app.notifications.transport=kafka`);
   - опционально по HTTP (`app.notifications.transport=http`).
 
@@ -18,6 +21,8 @@ LinkTracker — система из двух сервисов:
 - Spring Boot 4
 - PostgreSQL 16
 - Kafka (KRaft, 3 брокера)
+- Valkey (Redis-compatible)
+- Hugging Face API (для суммаризации)
 - Liquibase
 - Maven (минимум `3.9.12`)
 
@@ -27,6 +32,7 @@ LinkTracker — система из двух сервисов:
 - Maven 3.9.12+
 - Docker + Docker Compose
 - Доступ к Telegram API (при необходимости через VPN/прокси)
+- Токен Hugging Face API (для работы суммаризации)
 
 ---
 
@@ -42,7 +48,7 @@ LinkTracker — система из двух сервисов:
 Опциональные (с дефолтами из конфига):
 
 - `APP_NOTIFICATIONS_TRANSPORT` (`kafka`/`http`, по умолчанию `kafka`)
-- `APP_KAFKA_TOPIC` (по умолчанию `link-updates`)
+- `APP_KAFKA_TOPIC` (по умолчанию `link.processed-updates`)
 - `APP_KAFKA_DLQ_TOPIC` (по умолчанию `link-updates-dlq`)
 - `APP_KAFKA_GROUP_ID` (по умолчанию `bot-notifications`)
 - `APP_KAFKA_MAX_ATTEMPTS` (по умолчанию `3`)
@@ -63,11 +69,23 @@ LinkTracker — система из двух сервисов:
 Опциональные:
 
 - `APP_NOTIFICATIONS_TRANSPORT` (`kafka`/`http`, по умолчанию `kafka`)
-- `APP_KAFKA_TOPIC` (по умолчанию `link-updates`)
+- `APP_KAFKA_TOPIC` (по умолчанию `link.raw-updates`)
 - `APP_KAFKA_SERIALIZATION_FORMAT` (`json`/`avro`, по умолчанию `json`)
 - `APP_KAFKA_SCHEMA_REGISTRY_URL` (по умолчанию `http://localhost:8086`)
 - `KAFKA_BOOTSTRAP_SERVERS` (по умолчанию `localhost:9094,localhost:9095,localhost:9096`)
 - `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`
+
+### `ai-agent`
+
+Обязательные .env:
+
+- `HF_API_TOKEN` — токен Hugging Face API.
+
+Опциональные:
+
+- `APP_KAFKA_RAW_TOPIC` (по умолчанию `link.raw-updates`)
+- `APP_KAFKA_PROCESSED_TOPIC` (по умолчанию `link.processed-updates`)
+- `KAFKA_BOOTSTRAP_SERVERS` (по умолчанию `localhost:9094,localhost:9095,localhost:9096`)
 
 ---
 
@@ -76,7 +94,7 @@ LinkTracker — система из двух сервисов:
 ### 1) Поднять инфраструктуру
 
 ```bash
-docker compose up -d postgres kafka-1 kafka-2 kafka-3 kafka-init kafka-ui
+docker compose up -d postgres kafka-1 kafka-2 kafka-3 kafka-init kafka-ui valkey-master
 ```
 
 kafka-init создаёт топики idempotent-способом (--if-not-exists).
@@ -92,15 +110,38 @@ docker compose --profile migrate up --abort-on-container-exit liquibase
 ```bash
 mvn -pl bot spring-boot:run
 mvn -pl scrapper spring-boot:run
+mvn -pl ai-agent spring-boot:run
 ```
+
+## AI-Agent: Интеллектуальная обработка
+
+Сервис `ai-agent` выступает промежуточным звеном в обработке уведомлений, обеспечивая:
+
+1. **Фильтрация (Filtering)**:
+   - Игнорирование коротких сообщений (менее 20 символов).
+   - Удаление обновлений, содержащих стоп-слова (spam, ads, promo).
+   - Исключение обновлений от системных аккаунтов.
+
+2. **Суммаризация (Summarization)**:
+   - Если текст обновления превышает 300 символов, используется модель `facebook/bart-large-cnn` для создания краткой выжимки через Hugging Face Inference API.
+
+3. **Приоритизация (Prioritization)**:
+   - Анализ текста на наличие критических ключевых слов (urgent, critical, security).
+   - Назначение приоритета: `HIGH`, `MEDIUM` или `LOW`.
+
+4. **Группировка (Grouping)**:
+   - Буферизация обновлений в течение 30 секунд.
+   - Объединение нескольких уведомлений для одного пользователя в одно компактное сообщение со списком изменений.
 
 ## Kafka и уведомления
 
 ### Топики
 
-* link-updates — основной поток уведомлений Scrapper -> Bot.
+* `link.raw-updates` — сырые обновления из Scrapper в AI-Agent.
 
-* link-updates-dlq — сообщения, ушедшие в DLQ после ошибок десериализации/валидации или исчерпания retry
+* `link.processed-updates` — обработанные обновления из AI-Agent в Bot.
+
+* `link-updates-dlq` — сообщения, ушедшие в DLQ после ошибок.
 
 ### Форматы сообщений
 
