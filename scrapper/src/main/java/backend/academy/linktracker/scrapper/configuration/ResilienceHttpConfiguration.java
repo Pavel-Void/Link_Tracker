@@ -9,6 +9,7 @@ import io.github.resilience4j.retry.RetryConfig;
 import java.util.Set;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClientResponseException;
 
 @Configuration
@@ -25,7 +26,7 @@ public class ResilienceHttpConfiguration {
                     if (ex instanceof RestClientResponseException rce) {
                         return retryable.contains(rce.getStatusCode().value());
                     }
-                    return false;
+                    return ex instanceof ResourceAccessException;
                 })
                 .build();
 

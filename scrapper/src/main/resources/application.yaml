@@ -65,11 +65,12 @@ app:
     transport: ${APP_NOTIFICATIONS_TRANSPORT:kafka}
 
   kafka:
-    topic: ${APP_KAFKA_TOPIC:link.raw-updates}
-    partitions: ${APP_KAFKA_TOPIC_PARTITIONS:6}
-    replication-factor: ${APP_KAFKA_TOPIC_REPLICATION_FACTOR:3}
-    serialization-format: ${APP_KAFKA_SERIALIZATION_FORMAT:json}
-    schema-registry-url: ${APP_KAFKA_SCHEMA_REGISTRY_URL:http://localhost:8086}
+    notifications:
+      topic: ${APP_KAFKA_TOPIC:link.raw-updates}
+      partitions: ${APP_KAFKA_TOPIC_PARTITIONS:6}
+      replication-factor: ${APP_KAFKA_TOPIC_REPLICATION_FACTOR:3}
+      serialization-format: ${APP_KAFKA_SERIALIZATION_FORMAT:json}
+      schema-registry-url: ${APP_KAFKA_SCHEMA_REGISTRY_URL:http://localhost:8086}
     outbox:
       batch-size: ${APP_KAFKA_OUTBOX_BATCH_SIZE:100}
       poll-interval-ms: ${APP_KAFKA_OUTBOX_POLL_INTERVAL_MS:1000}
@@ -97,7 +98,7 @@ app:
 
   http:
     connect-timeout: 2s
-    read-timeout: 3s
+    read-timeout: 10s
     retry:
       max-attempts: 3
       backoff: 500ms

@@ -11,14 +11,12 @@ import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 @Slf4j
 @Component
 @RequiredArgsConstructor
-@ConditionalOnProperty(prefix = "app.notifications", name = "transport", havingValue = "kafka", matchIfMissing = true)
 public class OutboxRelayScheduler {
 
     private final OutboxEventRepository outboxRepository;
@@ -85,6 +83,12 @@ public class OutboxRelayScheduler {
             } finally {
                 metrics.recordRequestDuration("database", "notification_outbox", System.currentTimeMillis() - t1);
             }
+
+            log.atInfo()
+                    .addKeyValue("event", "outbox_delivery_success")
+                    .addKeyValue("outboxId", event.id())
+                    .addKeyValue("topic", event.topic())
+                    .log("Событие outbox успешно доставлено");
         } catch (Exception e) {
             if (nextAttempt >= outboxProperties.getMaxAttempts()) {
                 long t2 = System.currentTimeMillis();

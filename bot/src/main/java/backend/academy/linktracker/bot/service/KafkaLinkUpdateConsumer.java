@@ -23,7 +23,7 @@ public class KafkaLinkUpdateConsumer {
             groupId = "${app.kafka.group-id}",
             containerFactory = "linkUpdatesKafkaListenerContainerFactory")
     public void consume(@Payload(required = false) LinkUpdate update) {
-        if (update == null || !processedUpdatesStore.markProcessingStarted(update.id())) {
+        if (update == null || !processedUpdatesStore.markProcessingStarted(update)) {
             log.atInfo()
                     .addKeyValue("event", "kafka_update_skipped_duplicate")
                     .addKeyValue("updateId", update == null ? null : update.id())
@@ -33,7 +33,7 @@ public class KafkaLinkUpdateConsumer {
         try {
             linkUpdateProcessor.process(update);
         } catch (RuntimeException e) {
-            processedUpdatesStore.forget(update.id());
+            processedUpdatesStore.forget(update);
             throw e;
         }
         log.atInfo()

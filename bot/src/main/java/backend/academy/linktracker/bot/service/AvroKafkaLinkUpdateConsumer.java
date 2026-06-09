@@ -31,7 +31,7 @@ public class AvroKafkaLinkUpdateConsumer {
             containerFactory = "avroLinkUpdatesKafkaListenerContainerFactory")
     public void consume(@Payload(required = false) Object payload) {
         LinkUpdate update = toLinkUpdate(payload);
-        if (!processedUpdatesStore.markProcessingStarted(update.id())) {
+        if (!processedUpdatesStore.markProcessingStarted(update)) {
             log.atInfo()
                     .addKeyValue("event", "kafka_avro_update_skipped_duplicate")
                     .addKeyValue("updateId", update.id())
@@ -41,7 +41,7 @@ public class AvroKafkaLinkUpdateConsumer {
         try {
             linkUpdateProcessor.process(update);
         } catch (RuntimeException e) {
-            processedUpdatesStore.forget(update.id());
+            processedUpdatesStore.forget(update);
             throw e;
         }
         log.atInfo()

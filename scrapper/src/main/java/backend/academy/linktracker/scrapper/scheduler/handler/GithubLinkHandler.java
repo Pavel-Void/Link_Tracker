@@ -3,6 +3,7 @@ package backend.academy.linktracker.scrapper.scheduler.handler;
 import backend.academy.linktracker.scrapper.client.ResilientGithubClient;
 import backend.academy.linktracker.scrapper.scheduler.LinkEvent;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -48,7 +49,7 @@ public class GithubLinkHandler implements LinkHandler {
     }
 
     private void collectIssues(List<LinkEvent> events, RepoId repoId, Instant since) {
-        String sinceIso = since.toString();
+        String sinceIso = since.truncatedTo(ChronoUnit.SECONDS).toString();
         List<backend.academy.linktracker.scrapper.client.GithubClient.GithubIssueResponse> issues =
                 githubClient.getIssues(repoId.owner(), repoId.repo(), "all", sinceIso);
         if (issues == null) return;

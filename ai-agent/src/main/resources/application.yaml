@@ -34,7 +34,7 @@ ai-agent:
   filtering:
     stop-words: [ spam, ads, promo ]
     excluded-authors: [ bot-user ]
-    min-length: 20
+    min-length: 5
   summarization:
     threshold: 300
     provider: huggingface
@@ -49,4 +49,4 @@ ai-agent:
     high-keywords: [ critical, urgent, breaking, security ]
     low-keywords: [ minor, typo, chore, docs ]
   grouping:
-    window-ms: 30000
+    window-ms: 15000

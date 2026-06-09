@@ -1,5 +1,7 @@
 package backend.academy.linktracker.bot.service;
 
+import backend.academy.linktracker.bot.dto.LinkUpdate;
+import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import org.springframework.stereotype.Component;
@@ -7,18 +9,21 @@ import org.springframework.stereotype.Component;
 @Component
 public class ProcessedUpdatesStore {
 
-    private final Set<Long> processedUpdateIds = ConcurrentHashMap.newKeySet();
+    private final Set<UpdateKey> processedUpdates = ConcurrentHashMap.newKeySet();
 
-    public boolean markProcessingStarted(Long updateId) {
-        if (updateId == null) {
+    public boolean markProcessingStarted(LinkUpdate update) {
+        if (update == null || update.id() == null) {
             return false;
         }
-        return processedUpdateIds.add(updateId);
+        UpdateKey key = new UpdateKey(update.id(), Objects.hashCode(update.description()));
+        return processedUpdates.add(key);
     }
 
-    public void forget(Long updateId) {
-        if (updateId != null) {
-            processedUpdateIds.remove(updateId);
+    public void forget(LinkUpdate update) {
+        if (update != null && update.id() != null) {
+            processedUpdates.remove(new UpdateKey(update.id(), Objects.hashCode(update.description())));
         }
     }
+
+    private record UpdateKey(long linkId, int descriptionHash) {}
 }

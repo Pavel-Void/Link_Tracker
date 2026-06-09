@@ -2,11 +2,13 @@ package backend.academy.linktracker.ai.client.huggingface;
 
 import backend.academy.linktracker.ai.properties.HuggingFaceProperties;
 import java.util.List;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 
+@Slf4j
 @Component
 public class HuggingFaceClient {
 
@@ -23,6 +25,13 @@ public class HuggingFaceClient {
     }
 
     public String summarize(String text) {
+        if (properties.getToken() == null
+                || properties.getToken().isBlank()
+                || properties.getToken().contains("{")) {
+            log.atWarn().log("Hugging Face token is missing or invalid, skipping summarization");
+            return text;
+        }
+
         String prompt = "Summarize the following update in 2-3 sentences.\n\n" + text;
 
         HuggingFaceRequest request = new HuggingFaceRequest(
@@ -30,19 +39,24 @@ public class HuggingFaceClient {
                 new HuggingFaceRequest.Parameters(
                         properties.getMaxLength(), properties.getMinLength(), properties.isDoSample()));
 
-        @SuppressWarnings("unchecked")
-        List<java.util.Map<String, Object>> response = restClient
-                .post()
-                .uri("/models/{model}", properties.getModel())
-                .body(request)
-                .retrieve()
-                .body(List.class);
+        try {
+            @SuppressWarnings("unchecked")
+            List<java.util.Map<String, Object>> response = restClient
+                    .post()
+                    .uri("/models/{model}", properties.getModel())
+                    .body(request)
+                    .retrieve()
+                    .body(List.class);
 
-        if (response == null || response.isEmpty()) {
+            if (response == null || response.isEmpty()) {
+                return text;
+            }
+
+            Object summary = response.getFirst().get("summary_text");
+            return summary == null ? text : summary.toString();
+        } catch (Exception e) {
+            log.atError().setCause(e).log("Error calling Hugging Face API, returning original text");
             return text;
         }
-
-        Object summary = response.getFirst().get("summary_text");
-        return summary == null ? text : summary.toString();
     }
 }
