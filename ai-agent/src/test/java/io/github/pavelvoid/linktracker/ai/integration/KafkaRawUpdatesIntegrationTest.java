@@ -110,7 +110,7 @@ class KafkaRawUpdatesIntegrationTest {
 
         assertThat(processed.id()).isEqualTo(2L);
         Awaitility.await().atMost(Duration.ofSeconds(5)).untilAsserted(() -> assertThat(output.getAll())
-                .contains("Ошибка десериализации сообщения"));
+                .contains("SerializationException"));
     }
 
     private void initConsumer() {

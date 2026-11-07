@@ -164,7 +164,7 @@ class AvroKafkaNotificationIntegrationTest {
                         .filter(r -> key.equals(r.key()))
                         .findFirst();
                 assertThat(foundRecord).isPresent();
-                found.set(foundRecord.get());
+                found.set(foundRecord.orElseThrow());
             });
             return found.get();
         }
