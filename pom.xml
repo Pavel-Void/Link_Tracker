@@ -72,7 +72,7 @@
         <flatten-maven-plugin.version>1.7.3</flatten-maven-plugin.version>
         <jacoco-maven-plugin.version>0.8.14</jacoco-maven-plugin.version>
         <maven-pmd-plugin.version>3.28.0</maven-pmd-plugin.version>
-        <modernizer-maven-plugin.version>${modernizer.version}</modernizer-maven-plugin.version>
+        <modernizer-maven-plugin.version>3.5.0</modernizer-maven-plugin.version>
         <openapi-generator-maven-plugin.version>7.19.0</openapi-generator-maven-plugin.version>
         <palantir-java-format.version>2.86.0</palantir-java-format.version>
         <pmd.version>7.21.0</pmd.version>
