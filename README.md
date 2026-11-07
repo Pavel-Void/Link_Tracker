@@ -1,5 +1,7 @@
 # LinkTracker
 
+[![CI](https://github.com/Pavel-Void/Link_Tracker/actions/workflows/ci.yml/badge.svg)](https://github.com/Pavel-Void/Link_Tracker/actions/workflows/ci.yml)
+
 LinkTracker — система из трёх сервисов:
 - **bot** (порт `8080`) — Telegram-бот, принимает команды пользователя и показывает уведомления.
 - **scrapper** (порт `8081`) — хранит подписки на ссылки, периодически проверяет обновления и отправляет их в Kafka.

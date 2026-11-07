@@ -1,7 +1,7 @@
 {
   "type": "record",
   "name": "LinkUpdateEvent",
-  "namespace": "backend.academy.linktracker.notification",
+  "namespace": "io.github.pavelvoid.linktracker.notification",
   "fields": [
     {
       "name": "id",
