@@ -59,7 +59,7 @@
         <instancio.version>5.5.1</instancio.version>
         <java-telegram-bot-api.version>9.3.0</java-telegram-bot-api.version>
         <modernizer.version>3.2.0</modernizer.version>
-        <opentelemetry-instrumentation.version>2.24.0</opentelemetry-instrumentation.version>
+        <opentelemetry-instrumentation.version>2.33.1-alpha</opentelemetry-instrumentation.version>
         <protobuf-java.version>4.33.4</protobuf-java.version>
         <spotbugs.version>4.9.8</spotbugs.version>
         <spring-ai.version>2.0.0-M2</spring-ai.version>
@@ -116,7 +116,7 @@
             <dependency>
                 <groupId>io.opentelemetry.instrumentation</groupId>
                 <artifactId>opentelemetry-instrumentation-bom-alpha</artifactId>
-                <version>${opentelemetry-instrumentation.version}-alpha</version>
+                <version>${opentelemetry-instrumentation.version}</version>
                 <type>pom</type>
                 <scope>import</scope>
             </dependency>
