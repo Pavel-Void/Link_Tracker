@@ -61,7 +61,7 @@
         <modernizer.version>3.2.0</modernizer.version>
         <opentelemetry-instrumentation.version>2.24.0</opentelemetry-instrumentation.version>
         <protobuf-java.version>4.33.4</protobuf-java.version>
-        <spotbugs.version>4.9.8</spotbugs.version>
+        <spotbugs.version>4.10.5</spotbugs.version>
         <spring-ai.version>2.0.0-M2</spring-ai.version>
         <spring-cloud.version>2025.1.1</spring-cloud.version>
         <spring-grpc.version>1.0.2</spring-grpc.version>
