@@ -56,7 +56,7 @@
         <datafaker.version>2.5.2</datafaker.version>
         <grpc.version>1.77.1</grpc.version>
         <guava.version>33.5.0-jre</guava.version>
-        <instancio.version>5.5.1</instancio.version>
+        <instancio.version>6.2.1</instancio.version>
         <java-telegram-bot-api.version>9.3.0</java-telegram-bot-api.version>
         <modernizer.version>3.2.0</modernizer.version>
         <opentelemetry-instrumentation.version>2.24.0</opentelemetry-instrumentation.version>
