@@ -55,7 +55,7 @@
         <caffeine.version>3.1.1</caffeine.version>
         <datafaker.version>2.5.2</datafaker.version>
         <grpc.version>1.77.1</grpc.version>
-        <guava.version>33.5.0-jre</guava.version>
+        <guava.version>33.8.0-jre</guava.version>
         <instancio.version>5.5.1</instancio.version>
         <java-telegram-bot-api.version>9.3.0</java-telegram-bot-api.version>
         <modernizer.version>3.2.0</modernizer.version>
