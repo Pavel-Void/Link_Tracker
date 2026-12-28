@@ -22,6 +22,7 @@ public class TgChatController {
     private static final String EVENT = "event";
     private static final String CHAT_ID = "chatId";
 
+    private final io.github.pavelvoid.linktracker.scrapper.service.cache.LinksCacheService cache;
     private final ChatService chatService;
     private final ScrapperMetrics metrics;
 
@@ -41,6 +42,7 @@ public class TgChatController {
                 .addKeyValue(CHAT_ID, id)
                 .log("Регистрация чата");
         chatService.register(id);
+        cache.invalidateCache(id);
         return ResponseEntity.ok().build();
     }
 
@@ -57,6 +59,7 @@ public class TgChatController {
         }
         log.atInfo().addKeyValue(EVENT, "delete_chat").addKeyValue(CHAT_ID, id).log("Удаление чата");
         chatService.delete(id);
+        cache.invalidateCache(id);
         return ResponseEntity.ok().build();
     }
 }

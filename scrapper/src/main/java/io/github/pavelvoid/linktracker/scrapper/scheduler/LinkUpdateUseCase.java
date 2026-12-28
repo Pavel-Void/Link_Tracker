@@ -11,5 +11,7 @@ public interface LinkUpdateUseCase {
 
     List<Long> findChatIdsByLinkId(long linkId);
 
+    void postpone(long linkId);
+
     void updateLastChecked(long linkId, Instant lastCheckedAt);
 }

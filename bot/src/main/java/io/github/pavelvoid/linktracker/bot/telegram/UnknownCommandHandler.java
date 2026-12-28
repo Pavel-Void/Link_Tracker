@@ -22,13 +22,11 @@ public class UnknownCommandHandler implements CommandHandler {
     @Override
     public void handle(Message message) {
         long chatId = message.chat().id();
-        String text = message.text();
 
         log.atInfo()
                 .addKeyValue("event", "command_handle")
                 .addKeyValue("type", "unknown")
                 .addKeyValue("chatId", chatId)
-                .addKeyValue("command", text)
                 .log("Обработка неизвестной команды");
 
         telegramBot.execute(new SendMessage(

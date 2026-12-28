@@ -19,14 +19,13 @@ import io.github.pavelvoid.linktracker.scrapper.repository.orm.entity.Subscripti
 import io.github.pavelvoid.linktracker.scrapper.repository.orm.entity.SubscriptionId;
 import io.github.pavelvoid.linktracker.scrapper.repository.orm.entity.SubscriptionTagEntity;
 import io.github.pavelvoid.linktracker.scrapper.repository.orm.entity.TagEntity;
+import io.github.pavelvoid.linktracker.scrapper.repository.sql.SqlLinkRepository;
 import io.github.pavelvoid.linktracker.scrapper.service.LinkService;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
-import org.springframework.cache.annotation.CacheEvict;
-import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -36,6 +35,7 @@ public class OrmLinkService implements LinkService {
 
     private final ChatJpaRepository chatRepo;
     private final LinkJpaRepository linkRepo;
+    private final SqlLinkRepository pollingRepo;
     private final SubscriptionJpaRepository subRepo;
     private final TagJpaRepository tagRepo;
     private final SubscriptionTagJpaRepository subTagRepo;
@@ -44,12 +44,14 @@ public class OrmLinkService implements LinkService {
     public OrmLinkService(
             ChatJpaRepository chatRepo,
             LinkJpaRepository linkRepo,
+            SqlLinkRepository pollingRepo,
             SubscriptionJpaRepository subRepo,
             TagJpaRepository tagRepo,
             SubscriptionTagJpaRepository subTagRepo,
             ScrapperMetrics metrics) {
         this.chatRepo = chatRepo;
         this.linkRepo = linkRepo;
+        this.pollingRepo = pollingRepo;
         this.subRepo = subRepo;
         this.tagRepo = tagRepo;
         this.subTagRepo = subTagRepo;
@@ -57,7 +59,6 @@ public class OrmLinkService implements LinkService {
     }
 
     @Override
-    @Cacheable(value = "links", key = "#chatId")
     public ListLinksResponse getLinks(long chatId) {
         long start = System.currentTimeMillis();
         try {
@@ -85,7 +86,6 @@ public class OrmLinkService implements LinkService {
 
     @Override
     @Transactional
-    @CacheEvict(value = "links", key = "#chatId")
     public LinkResponse addLink(long chatId, AddLinkRequest request) {
         long start = System.currentTimeMillis();
         try {
@@ -100,6 +100,7 @@ public class OrmLinkService implements LinkService {
                 throw new LinkAlreadyTrackedException("Ссылка уже отслеживается");
             }
 
+            pollingRepo.resetBackoffIfUnsubscribed(link.getId());
             subRepo.save(new SubscriptionEntity(chat, link));
 
             if (request.tags() != null) {
@@ -118,7 +119,6 @@ public class OrmLinkService implements LinkService {
 
     @Override
     @Transactional
-    @CacheEvict(value = "links", key = "#chatId")
     public LinkResponse removeLink(long chatId, RemoveLinkRequest request) {
         long start = System.currentTimeMillis();
         try {

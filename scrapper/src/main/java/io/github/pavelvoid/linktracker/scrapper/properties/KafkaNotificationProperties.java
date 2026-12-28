@@ -17,6 +17,12 @@ import org.springframework.validation.annotation.Validated;
 @NoArgsConstructor
 public class KafkaNotificationProperties {
 
+    @jakarta.validation.constraints.AssertTrue(message = "Use JSON or direct Avro with APP_KAFKA_TOPIC=link-updates")
+    public boolean isValidRoute() {
+        return "json".equals(serializationFormat)
+                || ("avro".equals(serializationFormat) && "link-updates".equals(topic));
+    }
+
     @NotBlank
     private String topic = "link-updates";
 

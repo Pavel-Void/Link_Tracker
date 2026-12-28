@@ -17,9 +17,10 @@ import io.github.pavelvoid.linktracker.scrapper.dto.AddLinkRequest;
 import io.github.pavelvoid.linktracker.scrapper.dto.LinkResponse;
 import io.github.pavelvoid.linktracker.scrapper.dto.ListLinksResponse;
 import io.github.pavelvoid.linktracker.scrapper.dto.RemoveLinkRequest;
+import io.github.pavelvoid.linktracker.scrapper.exception.LinkNotFoundException;
 import io.github.pavelvoid.linktracker.scrapper.service.ChatService;
 import io.github.pavelvoid.linktracker.scrapper.service.LinkService;
-import io.github.pavelvoid.linktracker.scrapper.service.cache.TwoLevelCachingService;
+import io.github.pavelvoid.linktracker.scrapper.service.cache.RedisCacheService;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -49,7 +50,7 @@ class LinksControllerCacheTest extends IntegrationTestBase {
     private ChatService chatService;
 
     @MockitoBean
-    private TwoLevelCachingService cachingService;
+    private RedisCacheService cachingService;
 
     private MockMvc mockMvc;
 
@@ -62,7 +63,8 @@ class LinksControllerCacheTest extends IntegrationTestBase {
     void setUp() {
         mockMvc = MockMvcBuilders.webAppContextSetup(context).build();
         when(chatService.isRegistered(anyLong())).thenReturn(true);
-        testResponse = new ListLinksResponse(List.of(new LinkResponse(1L, "https://example.com", List.of("test"))), 1);
+        testResponse = new ListLinksResponse(
+                List.of(new LinkResponse(1L, "https://github.com/user/repo", List.of("test"))), 1);
     }
 
     @Test
@@ -71,7 +73,7 @@ class LinksControllerCacheTest extends IntegrationTestBase {
         when(cachingService.getFromCache(TEST_CHAT_ID)).thenReturn(testResponse);
         mockMvc.perform(get("/links").header(TG_CHAT_ID_HEADER, TEST_CHAT_ID))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.links[0].url").value("https://example.com"));
+                .andExpect(jsonPath("$.links[0].url").value("https://github.com/user/repo"));
         verify(linkService, never()).getLinks(TEST_CHAT_ID);
     }
 
@@ -88,8 +90,8 @@ class LinksControllerCacheTest extends IntegrationTestBase {
     @Test
     @DisplayName("POST/links должен сделать кеш недействительным после добавления")
     void postLinksInvalidatesCache() throws Exception {
-        var addRequest = new AddLinkRequest("https://example.com", List.of("tag1"));
-        var linkResponse = new LinkResponse(1L, "https://example.com", List.of("tag1"));
+        var addRequest = new AddLinkRequest("https://github.com/user/repo", List.of("tag1"));
+        var linkResponse = new LinkResponse(1L, "https://github.com/user/repo", List.of("tag1"));
         when(linkService.addLink(TEST_CHAT_ID, addRequest)).thenReturn(linkResponse);
         mockMvc.perform(post("/links")
                         .header(TG_CHAT_ID_HEADER, TEST_CHAT_ID)
@@ -102,8 +104,8 @@ class LinksControllerCacheTest extends IntegrationTestBase {
     @Test
     @DisplayName("DELETE /links должен сделать кеш недействительным после удаления.")
     void deleteLinksInvalidatesCache() throws Exception {
-        var removeRequest = new RemoveLinkRequest("https://example.com");
-        var linkResponse = new LinkResponse(1L, "https://example.com", List.of());
+        var removeRequest = new RemoveLinkRequest("https://github.com/user/repo");
+        var linkResponse = new LinkResponse(1L, "https://github.com/user/repo", List.of());
         when(linkService.removeLink(TEST_CHAT_ID, removeRequest)).thenReturn(linkResponse);
         mockMvc.perform(delete("/links")
                         .header(TG_CHAT_ID_HEADER, TEST_CHAT_ID)
@@ -111,6 +113,25 @@ class LinksControllerCacheTest extends IntegrationTestBase {
                         .content(objectMapper.writeValueAsString(removeRequest)))
                 .andExpect(status().isOk());
         verify(cachingService, times(1)).invalidateCache(TEST_CHAT_ID);
+    }
+
+    @Test
+    void deleteLegacyLinkRetriesWithNormalizedIdentifierOnlyAfterNotFound() throws Exception {
+        var rawRequest = new RemoveLinkRequest("http://github.com/user/repo/");
+        var normalizedRequest = new RemoveLinkRequest("https://github.com/user/repo");
+        var response = new LinkResponse(1L, "https://github.com/user/repo", List.of());
+        when(linkService.removeLink(TEST_CHAT_ID, rawRequest)).thenThrow(new LinkNotFoundException("not found"));
+        when(linkService.removeLink(TEST_CHAT_ID, normalizedRequest)).thenReturn(response);
+
+        mockMvc.perform(delete("/links")
+                        .header(TG_CHAT_ID_HEADER, TEST_CHAT_ID)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(rawRequest)))
+                .andExpect(status().isOk());
+
+        verify(linkService).removeLink(TEST_CHAT_ID, rawRequest);
+        verify(linkService).removeLink(TEST_CHAT_ID, normalizedRequest);
+        verify(cachingService).invalidateCache(TEST_CHAT_ID);
     }
 
     @Test

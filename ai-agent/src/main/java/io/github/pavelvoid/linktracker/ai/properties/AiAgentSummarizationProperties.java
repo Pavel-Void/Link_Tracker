@@ -18,4 +18,6 @@ public class AiAgentSummarizationProperties {
     private int threshold = 0;
 
     private String provider = "stub";
+
+    private java.util.List<String> allowedUrls = java.util.List.of();
 }

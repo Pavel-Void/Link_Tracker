@@ -8,11 +8,11 @@ services:
     environment:
       POSTGRES_DB: link_tracker
       POSTGRES_USER: link_tracker
-      POSTGRES_PASSWORD: link_tracker
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set a local PostgreSQL password in .env}
     volumes:
       - link-tracker-postgres-data:/var/lib/postgresql/data
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     healthcheck:
       test: [ "CMD-SHELL", "pg_isready -U link_tracker -d link_tracker" ]
       interval: 5s
@@ -32,7 +32,7 @@ services:
       [
         "--url=jdbc:postgresql://postgres:5432/link_tracker",
         "--username=link_tracker",
-        "--password=link_tracker",
+        "--password=${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}",
         "--search-path=/liquibase/changelog",
         "--changelog-file=changelog.xml",
         "update"
@@ -43,7 +43,7 @@ services:
     container_name: link-tracker-kafka-1
     hostname: kafka-1
     ports:
-      - "9094:19092"
+      - "127.0.0.1:9094:19092"
     environment:
       KAFKA_CLUSTER_ID: 6kfiX9OlSFy8-pdMB01duA
       KAFKA_NODE_ID: 1
@@ -65,7 +65,7 @@ services:
     container_name: link-tracker-kafka-2
     hostname: kafka-2
     ports:
-      - "9095:19092"
+      - "127.0.0.1:9095:19092"
     environment:
       KAFKA_CLUSTER_ID: 6kfiX9OlSFy8-pdMB01duA
       KAFKA_NODE_ID: 2
@@ -89,7 +89,7 @@ services:
     container_name: link-tracker-kafka-3
     hostname: kafka-3
     ports:
-      - "9096:19092"
+      - "127.0.0.1:9096:19092"
     environment:
       KAFKA_CLUSTER_ID: 6kfiX9OlSFy8-pdMB01duA
       KAFKA_NODE_ID: 3
@@ -120,10 +120,10 @@ services:
       "
       sleep 20 &&
       /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka-1:9092 --create --if-not-exists --topic link.raw-updates --partitions 6 --replication-factor 3 &&
+      /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka-1:9092 --create --if-not-exists --topic link.raw-updates-dlq --partitions 6 --replication-factor 3 &&
       /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka-1:9092 --create --if-not-exists --topic link.processed-updates --partitions 6 --replication-factor 3 &&
       /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka-1:9092 --create --if-not-exists --topic link-updates-dlq --partitions 6 --replication-factor 3 &&
       /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka-1:9092 --create --if-not-exists --topic link-updates --partitions 6 --replication-factor 3 &&
-      /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka-1:9092 --create --if-not-exists --topic link-updates-dlq --partitions 6 --replication-factor 3 &&
       /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka-1:9092 --describe --topic link-updates
       "
 
@@ -131,7 +131,7 @@ services:
     image: provectuslabs/kafka-ui:v0.7.2
     container_name: link-tracker-kafka-ui
     ports:
-      - "8085:8080"
+      - "127.0.0.1:8085:8080"
     depends_on:
       - kafka-1
     environment:
@@ -143,7 +143,7 @@ services:
     image: valkey/valkey:7.2.5
     container_name: link-tracker-valkey-master
     ports:
-      - "6379:6379"
+      - "127.0.0.1:6379:6379"
     command: valkey-server --appendonly yes --port 6379
     volumes:
       - valkey-master-data:/data
@@ -157,7 +157,7 @@ services:
     image: valkey/valkey:7.2.5
     container_name: link-tracker-valkey-replica-1
     ports:
-      - "6380:6380"
+      - "127.0.0.1:6380:6380"
     command: valkey-server --appendonly yes --port 6380 --slaveof valkey-master 6379
     volumes:
       - valkey-replica-1-data:/data
@@ -171,7 +171,7 @@ services:
     image: valkey/valkey:7.2.5
     container_name: link-tracker-valkey-replica-2
     ports:
-      - "6381:6381"
+      - "127.0.0.1:6381:6381"
     command: valkey-server --appendonly yes --port 6381 --slaveof valkey-master 6379
     volumes:
       - valkey-replica-2-data:/data
@@ -185,7 +185,7 @@ services:
     image: redislabs/redisinsight:latest
     container_name: link-tracker-redis-insight
     ports:
-      - "8001:8001"
+      - "127.0.0.1:8001:8001"
     volumes:
       - redisinsight-data:/db
     depends_on:
@@ -197,67 +197,16 @@ services:
     volumes:
       - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
     ports:
-      - "9090:9090"
+      - "127.0.0.1:9090:9090"
 
   grafana:
     image: grafana/grafana-oss:11.1.0
     container_name: link-tracker-grafana
     ports:
-      - "3000:3000"
+      - "127.0.0.1:3000:3000"
     volumes:
       - grafana-data:/var/lib/grafana
 
-#  bot:
-#    build:
-#      context: ./bot
-#      dockerfile: Dockerfile
-#    env_file:
-#      - ./bot/.env
-#    ports:
-#      - "8080:8080"
-#      - "8011:8011"
-#    dns:
-#      - 8.8.8.8
-#      - 1.1.1.1
-#    networks:
-#      - default
-#
-#  scrapper:
-#    depends_on:
-#      postgres:
-#        condition: service_healthy
-#    build:
-#      context: ./scrapper
-#      dockerfile: Dockerfile
-#    env_file:
-#      - ./scrapper/.env
-#    ports:
-#      - "8081:8081"
-#    dns:
-#      - 8.8.8.8
-#      - 1.1.1.1
-#    networks:
-#      - default
-#
-#  ai-agent:
-#    build:
-#      context: ./ai-agent
-#      dockerfile: Dockerfile
-#    env_file:
-#      - ./ai-agent/.env
-#    ports:
-#      - "8082:8082"
-#    dns:
-#      - 8.8.8.8
-#      - 1.1.1.1
-#    networks:
-#      - default
-#
-#networks:
-#  default:
-#    driver: bridge
-#    driver_opts:
-#      com.docker.driver.mtu: 1500
 
 volumes:
   link-tracker-postgres-data:

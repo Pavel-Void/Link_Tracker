@@ -1,7 +1,6 @@
 package io.github.pavelvoid.linktracker.scrapper.scheduler.handler;
 
 import io.github.pavelvoid.linktracker.scrapper.client.ResilientStackoverflowClient;
-import io.github.pavelvoid.linktracker.scrapper.properties.StackoverflowProperties;
 import io.github.pavelvoid.linktracker.scrapper.scheduler.LinkEvent;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -25,7 +24,6 @@ public class StackoverflowLinkHandler implements LinkHandler {
     private static final String SO_POST_FILTER = "withbody";
 
     private final ResilientStackoverflowClient stackoverflowClient;
-    private final StackoverflowProperties stackoverflowProperties;
 
     @Override
     public boolean supports(String url) {
@@ -39,13 +37,11 @@ public class StackoverflowLinkHandler implements LinkHandler {
         Long questionId = parseQuestionId(url);
         if (questionId == null) return List.of();
 
-        String key = stackoverflowProperties.getKey();
-        String token = stackoverflowProperties.getAccessToken();
-        String title = resolveTitle(questionId, key, token);
+        String title = resolveTitle(questionId);
 
         List<LinkEvent> events = new ArrayList<>();
-        collectAnswers(events, questionId, key, token, title, since);
-        collectComments(events, questionId, key, token, title, since);
+        collectAnswers(events, questionId, title, since);
+        collectComments(events, questionId, title, since);
 
         events.sort(Comparator.comparing(LinkEvent::createdAt, Comparator.nullsLast(Comparator.naturalOrder())));
         return events;
@@ -62,51 +58,61 @@ public class StackoverflowLinkHandler implements LinkHandler {
         }
     }
 
-    private String resolveTitle(long questionId, String key, String token) {
-        var qResp = stackoverflowClient.getQuestion(questionId, SO_SITE, key, token, SO_QUESTION_FILTER);
+    private String resolveTitle(long questionId) {
+        var qResp = stackoverflowClient.getQuestion(questionId, SO_SITE, SO_QUESTION_FILTER);
         if (qResp == null || qResp.items() == null || qResp.items().isEmpty()) {
             return null;
         }
         return qResp.items().getFirst().title();
     }
 
-    private void collectAnswers(
-            List<LinkEvent> events, long questionId, String key, String token, String title, Instant since) {
-        var aResp = stackoverflowClient.getAnswers(questionId, SO_SITE, key, token, SO_POST_FILTER);
-        if (aResp == null || aResp.items() == null) return;
+    private void collectAnswers(List<LinkEvent> events, long questionId, String title, Instant since) {
+        for (int page = 1; ; page++) {
+            var aResp =
+                    stackoverflowClient.getAnswers(questionId, SO_SITE, SO_POST_FILTER, page, since.getEpochSecond());
+            if (aResp == null || aResp.items() == null)
+                throw new IllegalStateException("Empty Stack Exchange response");
 
-        for (var a : aResp.items()) {
-            Instant created = a.creationDate();
-            if (created != null && !created.isAfter(since)) continue;
+            for (var a : aResp.items()) {
+                Instant created = a.creationDate();
+                if (created != null && !created.isAfter(since)) continue;
 
-            String body = a.bodyMarkdown() != null ? a.bodyMarkdown() : a.body();
-            events.add(new LinkEvent(
-                    "StackOverflow",
-                    "Answer",
-                    title,
-                    a.owner() != null ? a.owner().displayName() : null,
-                    created,
-                    LinkHandler.preview200(body)));
+                String body = a.bodyMarkdown() != null ? a.bodyMarkdown() : a.body();
+                events.add(new LinkEvent(
+                        "StackOverflow",
+                        "Answer",
+                        title,
+                        a.owner() != null ? a.owner().displayName() : null,
+                        created,
+                        LinkHandler.preview200(body),
+                        "stackoverflow:answer:" + a.answerId()));
+            }
+            if (!aResp.hasMore()) return;
         }
     }
 
-    private void collectComments(
-            List<LinkEvent> events, long questionId, String key, String token, String title, Instant since) {
-        var cResp = stackoverflowClient.getComments(questionId, SO_SITE, key, token, SO_POST_FILTER);
-        if (cResp == null || cResp.items() == null) return;
+    private void collectComments(List<LinkEvent> events, long questionId, String title, Instant since) {
+        for (int page = 1; ; page++) {
+            var cResp =
+                    stackoverflowClient.getComments(questionId, SO_SITE, SO_POST_FILTER, page, since.getEpochSecond());
+            if (cResp == null || cResp.items() == null)
+                throw new IllegalStateException("Empty Stack Exchange response");
 
-        for (var c : cResp.items()) {
-            Instant created = c.creationDate();
-            if (created != null && !created.isAfter(since)) continue;
+            for (var c : cResp.items()) {
+                Instant created = c.creationDate();
+                if (created != null && !created.isAfter(since)) continue;
 
-            String body = c.bodyMarkdown() != null ? c.bodyMarkdown() : c.body();
-            events.add(new LinkEvent(
-                    "StackOverflow",
-                    "Comment",
-                    title,
-                    c.owner() != null ? c.owner().displayName() : null,
-                    created,
-                    LinkHandler.preview200(body)));
+                String body = c.bodyMarkdown() != null ? c.bodyMarkdown() : c.body();
+                events.add(new LinkEvent(
+                        "StackOverflow",
+                        "Comment",
+                        title,
+                        c.owner() != null ? c.owner().displayName() : null,
+                        created,
+                        LinkHandler.preview200(body),
+                        "stackoverflow:comment:" + c.commentId()));
+            }
+            if (!cResp.hasMore()) return;
         }
     }
 }

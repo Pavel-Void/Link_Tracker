@@ -6,7 +6,7 @@ import io.github.pavelvoid.linktracker.scrapper.IntegrationTestBase;
 import io.github.pavelvoid.linktracker.scrapper.dto.LinkResponse;
 import io.github.pavelvoid.linktracker.scrapper.dto.ListLinksResponse;
 import io.github.pavelvoid.linktracker.scrapper.properties.CacheProperties;
-import io.github.pavelvoid.linktracker.scrapper.service.cache.TwoLevelCachingService;
+import io.github.pavelvoid.linktracker.scrapper.service.cache.RedisCacheService;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.BeforeEach;
@@ -40,7 +40,7 @@ class ValkeyCacheIntegrationTest extends IntegrationTestBase {
     }
 
     @Autowired
-    private TwoLevelCachingService cachingService;
+    private RedisCacheService cachingService;
 
     @Autowired
     private RedisTemplate<String, String> redisTemplate;
@@ -53,10 +53,6 @@ class ValkeyCacheIntegrationTest extends IntegrationTestBase {
 
     @BeforeEach
     void setUp() {
-        assert redisTemplate.getConnectionFactory() != null;
-        var connection = redisTemplate.getConnectionFactory().getConnection();
-        connection.serverCommands();
-
         testResponse = new ListLinksResponse(
                 List.of(
                         new LinkResponse(1L, "https://github.com/example", List.of("tag1")),
@@ -70,7 +66,7 @@ class ValkeyCacheIntegrationTest extends IntegrationTestBase {
         cachingService.putInCache(testChatId, testResponse);
         ListLinksResponse cachedResponse = cachingService.getFromCache(testChatId);
         assertThat(cachedResponse).isNotNull().isEqualTo(testResponse);
-        String redisKey = "userLinks::" + testChatId;
+        String redisKey = "links:" + testChatId;
         String redisValue = redisTemplate.opsForValue().get(redisKey);
         assertThat(redisValue).isNotNull();
     }
@@ -82,7 +78,7 @@ class ValkeyCacheIntegrationTest extends IntegrationTestBase {
         assertThat(cachingService.getFromCache(testChatId)).isNotNull();
         cachingService.invalidateCache(testChatId);
         assertThat(cachingService.getFromCache(testChatId)).isNull();
-        String redisKey = "userLinks::" + testChatId;
+        String redisKey = "links:" + testChatId;
         String redisValue = redisTemplate.opsForValue().get(redisKey);
         assertThat(redisValue).isNull();
     }
@@ -94,24 +90,14 @@ class ValkeyCacheIntegrationTest extends IntegrationTestBase {
     }
 
     @Test
-    @DisplayName("Should invalidate L1 when data removed from L2 via TRACKING")
-    void shouldInvalidateViaTrackingOnly() {
+    @DisplayName("External eviction is visible on the next read")
+    void shouldObserveExternalEviction() {
         cachingService.putInCache(testChatId, testResponse);
         ListLinksResponse initial = cachingService.getFromCache(testChatId);
         assertThat(initial).isNotNull();
-        String redisKey = "userLinks::" + testChatId;
+        String redisKey = "links:" + testChatId;
         redisTemplate.delete(redisKey);
-        cachingService.invalidateL1Only(testChatId);
         assertThat(cachingService.getFromCache(testChatId)).isNull();
-    }
-
-    @Test
-    @DisplayName("Should fill L1 from L2 on cache hit")
-    void shouldFillL1FromL2OnCacheHit() {
-        cachingService.putInCache(testChatId, testResponse);
-        cachingService.invalidateL1Only(testChatId);
-        ListLinksResponse cachedResponse = cachingService.getFromCache(testChatId);
-        assertThat(cachedResponse).isNotNull().isEqualTo(testResponse);
     }
 
     @Test
@@ -119,10 +105,9 @@ class ValkeyCacheIntegrationTest extends IntegrationTestBase {
     void shouldRespectCacheTTL() {
         cachingService.putInCache(testChatId, testResponse);
         assertThat(cachingService.getFromCache(testChatId)).isNotNull();
-        String redisKey = "userLinks::" + testChatId;
+        String redisKey = "links:" + testChatId;
         Long ttlSeconds = redisTemplate.getExpire(redisKey, TimeUnit.SECONDS);
-        long expectedSeconds =
-                TimeUnit.MINUTES.toSeconds(cacheProperties.getL2().getTtlMinutes());
+        long expectedSeconds = TimeUnit.MILLISECONDS.toSeconds(cacheProperties.getTtl());
         assertThat(ttlSeconds).isNotNull().isGreaterThan(0).isLessThanOrEqualTo(expectedSeconds);
     }
 }

@@ -1,4 +1,6 @@
 spring:
+  liquibase:
+    enabled: false
   autoconfigure:
     exclude:
       - org.springframework.boot.jdbc.autoconfigure.DataSourceAutoConfiguration
@@ -6,6 +8,7 @@ spring:
       - org.springframework.boot.hibernate.autoconfigure.HibernateJpaAutoConfiguration
       - org.springframework.boot.jdbc.autoconfigure.DataSourceInitializationAutoConfiguration
 app:
+  service-token: test-service
   notifications:
     transport: http
   kafka:

@@ -4,6 +4,7 @@ import com.pengrad.telegrambot.TelegramBot;
 import com.pengrad.telegrambot.request.SendMessage;
 import io.github.pavelvoid.linktracker.bot.dto.LinkUpdate;
 import io.github.pavelvoid.linktracker.bot.metrics.BotMetrics;
+import io.github.pavelvoid.linktracker.bot.telegram.TelegramText;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -15,6 +16,7 @@ public class LinkUpdateNotificationService {
 
     private final TelegramBot telegramBot;
     private final BotMetrics metrics;
+    private final ProcessedUpdatesStore store;
 
     public void dispatch(LinkUpdate update) {
         if (update.url() == null
@@ -28,15 +30,36 @@ public class LinkUpdateNotificationService {
                 + (update.author() != null ? "\nАвтор: " + update.author() : "")
                 + (update.priority() != null ? "\nПриоритет: " + update.priority() : "");
 
-        update.tgChatIds().forEach(chatId -> {
-            telegramBot.execute(new SendMessage(chatId.toString(), text));
-            metrics.incSentNotification();
-        });
+        String eventKey = ProcessedUpdatesStore.eventKey(update);
+        var parts = TelegramText.split(text);
+        RuntimeException retry = null;
+        for (Long chatId : update.tgChatIds()) {
+            try {
+                for (int i = 0; i < parts.size(); i++) {
+                    String part = parts.get(i);
+                    store.deliver(eventKey, chatId, i, () -> send(chatId, part));
+                }
+            } catch (RuntimeException e) {
+                retry = e;
+            }
+        }
+        if (retry != null) {
+            throw retry;
+        }
+    }
 
-        log.atInfo()
-                .addKeyValue("event", "notification_dispatched")
-                .addKeyValue("url", update.url())
-                .addKeyValue("chats", update.tgChatIds())
-                .log("Уведомление отправлено в Telegram");
+    private void send(long chatId, String text) {
+        var response = telegramBot.execute(new SendMessage(chatId, text));
+        if (response.isOk()) {
+            metrics.incSentNotification();
+            return;
+        }
+        int code = response.errorCode();
+        if (code == 400 || code == 403) {
+            metrics.incRejectedNotification();
+            log.warn("Telegram permanently rejected notification, status {}", code);
+            return;
+        }
+        throw new IllegalStateException("Telegram delivery failed, status " + code);
     }
 }

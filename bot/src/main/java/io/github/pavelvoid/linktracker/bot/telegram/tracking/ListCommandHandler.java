@@ -9,10 +9,12 @@ import io.github.pavelvoid.linktracker.bot.client.ScrapperClient;
 import io.github.pavelvoid.linktracker.bot.dto.LinkResponse;
 import io.github.pavelvoid.linktracker.bot.dto.ListLinksResponse;
 import io.github.pavelvoid.linktracker.bot.telegram.CommandHandler;
+import io.github.pavelvoid.linktracker.bot.telegram.TelegramText;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
+import org.springframework.web.client.HttpClientErrorException;
 
 @Slf4j
 @Component
@@ -32,34 +34,38 @@ public class ListCommandHandler implements CommandHandler {
         long chatId = message.chat().id();
         String text = message.text().trim();
         String[] parts = text.split("\\s+", 2);
-        String filterTag = parts.length >= 2 ? parts[1].trim() : null;
+        String argument = parts.length == 2 ? parts[1].trim() : "";
+        long after = 0;
+        if (argument.startsWith("--after ")) {
+            String[] cursorAndTag = argument.substring(8).trim().split("\\s+", 2);
+            try {
+                after = Long.parseLong(cursorAndTag[0]);
+                if (after < 0) throw new NumberFormatException();
+            } catch (NumberFormatException e) {
+                telegramBot.execute(new SendMessage(chatId, "Укажите номер из предыдущей страницы после --after."));
+                return;
+            }
+            argument = cursorAndTag.length == 2 ? cursorAndTag[1] : "";
+        }
+        String filterTag = argument.isEmpty() ? null : argument;
 
         log.atInfo()
                 .addKeyValue("event", "command_handle")
                 .addKeyValue("type", "list")
                 .addKeyValue("chatId", chatId)
-                .addKeyValue("filterTag", filterTag)
                 .log("Запрос списка ссылок");
 
         try {
-            ListLinksResponse response = scrapperClient.getLinks(chatId);
+            ListLinksResponse response = scrapperClient.getLinks(chatId, filterTag, after);
             if (response == null || response.links() == null || response.links().isEmpty()) {
-                telegramBot.execute(new SendMessage(chatId, "У вас нет отслеживаемых ссылок."));
+                String empty = filterTag == null
+                        ? "У вас нет отслеживаемых ссылок на этой странице."
+                        : "Нет ссылок с тегом: " + filterTag;
+                telegramBot.execute(new SendMessage(chatId, empty));
                 return;
             }
 
             List<LinkResponse> links = response.links();
-            if (filterTag != null) {
-                final String tag = filterTag;
-                links = links.stream()
-                        .filter(l -> l.tags() != null && l.tags().contains(tag))
-                        .toList();
-            }
-
-            if (links.isEmpty()) {
-                telegramBot.execute(new SendMessage(chatId, "Нет ссылок с тегом: " + filterTag));
-                return;
-            }
 
             StringBuilder sb = new StringBuilder("Отслеживаемые ссылки:\n");
             for (LinkResponse link : links) {
@@ -69,13 +75,15 @@ public class ListCommandHandler implements CommandHandler {
                 }
                 sb.append("\n");
             }
-            telegramBot.execute(new SendMessage(chatId, sb.toString()));
-        } catch (Exception e) {
-            log.atError()
-                    .addKeyValue("event", "list_error")
-                    .addKeyValue("chatId", chatId)
-                    .setCause(e)
-                    .log("Ошибка при получении списка ссылок");
+            if (response.nextAfter() != null) {
+                sb.append("\nСледующая страница: /list --after ").append(response.nextAfter());
+                if (filterTag != null) sb.append(" ").append(filterTag);
+            }
+            for (String part : TelegramText.split(sb.toString())) {
+                telegramBot.execute(new SendMessage(chatId, part));
+            }
+        } catch (HttpClientErrorException e) {
+            if (e.getStatusCode().value() == 429) throw e;
             telegramBot.execute(new SendMessage(chatId, "Произошла ошибка при получении списка ссылок."));
         }
     }

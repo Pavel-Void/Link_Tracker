@@ -1,5 +1,6 @@
 package io.github.pavelvoid.linktracker.scrapper.repository.sql;
 
+import io.github.pavelvoid.linktracker.scrapper.dto.LinkResponse;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Optional;
@@ -46,6 +47,29 @@ public class SqlSubscriptionRepository {
         return jdbc.sql("select chat_id from subscriptions where link_id = :id")
                 .param("id", linkId)
                 .query(Long.class)
+                .list();
+    }
+
+    public List<LinkResponse> findPage(long chatId, long after, int limit, String tag) {
+        return jdbc.sql("""
+                select l.id, l.url, array(
+                    select t.name from subscription_tags st join tags t on t.id = st.tag_id
+                    where st.chat_id = s.chat_id and st.link_id = s.link_id order by t.name
+                ) as tags
+                from subscriptions s join links l on l.id = s.link_id
+                where s.chat_id = :chatId and s.link_id > :after
+                    and (:tag = '' or exists (
+                        select 1 from subscription_tags st join tags t on t.id = st.tag_id
+                        where st.chat_id = s.chat_id and st.link_id = s.link_id and t.name = :tag
+                    ))
+                order by s.link_id limit :limit
+                """)
+                .param("chatId", chatId)
+                .param("after", after)
+                .param("limit", limit)
+                .param("tag", tag)
+                .query((rs, row) -> new LinkResponse(rs.getLong("id"), rs.getString("url"), List.of((String[])
+                        rs.getArray("tags").getArray())))
                 .list();
     }
 

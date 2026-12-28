@@ -85,10 +85,10 @@ class LinkUpdateSchedulerTest {
 
         scheduler.checkUpdates();
 
-        ArgumentCaptor<LinkUpdate> captor = ArgumentCaptor.forClass(LinkUpdate.class);
+        ArgumentCaptor<List<LinkUpdate>> captor = ArgumentCaptor.captor();
         verify(dispatchService, times(1)).sendAndMarkChecked(eq(1L), captor.capture(), any());
 
-        LinkUpdate sentUpdate = captor.getValue();
+        LinkUpdate sentUpdate = captor.getValue().getFirst();
         assertThat(sentUpdate.url()).isEqualTo(changedUrl);
         assertThat(sentUpdate.tgChatIds()).containsExactlyInAnyOrder(100L, 200L);
         assertThat(sentUpdate.tgChatIds()).doesNotContain(300L);
@@ -129,9 +129,9 @@ class LinkUpdateSchedulerTest {
 
         scheduler.checkUpdates();
 
-        ArgumentCaptor<LinkUpdate> captor = ArgumentCaptor.forClass(LinkUpdate.class);
+        ArgumentCaptor<List<LinkUpdate>> captor = ArgumentCaptor.captor();
         verify(dispatchService).sendAndMarkChecked(eq(1L), captor.capture(), any());
-        assertThat(captor.getValue().tgChatIds()).containsExactly(42L);
+        assertThat(captor.getValue().getFirst().tgChatIds()).containsExactly(42L);
     }
 
     @Test
@@ -174,9 +174,32 @@ class LinkUpdateSchedulerTest {
 
         assertThatCode(scheduler::checkUpdates).doesNotThrowAnyException();
 
-        ArgumentCaptor<LinkUpdate> captor = ArgumentCaptor.forClass(LinkUpdate.class);
+        ArgumentCaptor<List<LinkUpdate>> captor = ArgumentCaptor.captor();
         verify(dispatchService, times(1)).sendAndMarkChecked(eq(2L), captor.capture(), any());
-        assertThat(captor.getValue().tgChatIds()).containsExactly(200L);
+        assertThat(captor.getValue().getFirst().tgChatIds()).containsExactly(200L);
         verify(useCase, never()).updateLastChecked(eq(2L), any());
+    }
+
+    @Test
+    void savesEveryEventInOneTransactionWithBoundedRecipientBatches() {
+        Instant before = Instant.now();
+        var link = new LinkUpdateUseCase.LinkToCheck(1L, "https://github.com/user/repo", Instant.EPOCH);
+        when(useCase.findLinksToCheck(anyInt())).thenReturn(List.of(link));
+        when(useCase.findChatIdsByLinkId(1L))
+                .thenReturn(
+                        java.util.stream.LongStream.rangeClosed(1, 1001).boxed().toList());
+        when(checkerService.check(eq(link.url()), any()))
+                .thenReturn(List.of(
+                        new LinkEvent("GitHub", "Issue", "first", "user", before, "preview", "github:issue:1"),
+                        new LinkEvent("GitHub", "Issue", "second", "user", before, "preview", "github:issue:2")));
+        when(formatter.format(any())).thenReturn("same text");
+        scheduler.checkUpdates();
+        ArgumentCaptor<List<LinkUpdate>> batch = ArgumentCaptor.captor();
+        verify(dispatchService).sendAndMarkChecked(eq(1L), batch.capture(), any());
+        assertThat(batch.getValue())
+                .extracting(LinkUpdate::eventId)
+                .containsExactly("github:issue:1", "github:issue:1", "github:issue:2", "github:issue:2");
+        assertThat(batch.getValue()).extracting(u -> u.tgChatIds().size()).containsExactly(1000, 1, 1000, 1);
+        verify(useCase, never()).updateLastChecked(anyLong(), any());
     }
 }

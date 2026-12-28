@@ -13,27 +13,23 @@ public interface StackoverflowClient {
 
     @GetExchange("/questions/{id}")
     StackoverflowQuestionsResponse getQuestion(
-            @PathVariable long id,
-            @RequestParam String site,
-            @RequestParam String key,
-            @RequestParam("access_token") String accessToken,
-            @RequestParam String filter);
+            @PathVariable long id, @RequestParam String site, @RequestParam String filter);
 
     @GetExchange("/questions/{id}/answers")
     StackoverflowAnswersResponse getAnswers(
             @PathVariable long id,
             @RequestParam String site,
-            @RequestParam String key,
-            @RequestParam("access_token") String accessToken,
-            @RequestParam String filter);
+            @RequestParam String filter,
+            @RequestParam("page") int page,
+            @RequestParam("fromdate") long fromDate);
 
     @GetExchange("/questions/{id}/comments")
     StackoverflowCommentsResponse getComments(
             @PathVariable long id,
             @RequestParam String site,
-            @RequestParam String key,
-            @RequestParam("access_token") String accessToken,
-            @RequestParam String filter);
+            @RequestParam String filter,
+            @RequestParam("page") int page,
+            @RequestParam("fromdate") long fromDate);
 
     record Owner(@JsonProperty("display_name") String displayName) {}
 
@@ -58,7 +54,19 @@ public interface StackoverflowClient {
 
     record StackoverflowQuestionsResponse(List<QuestionItem> items) {}
 
-    record StackoverflowAnswersResponse(List<AnswerItem> items) {}
+    record StackoverflowAnswersResponse(
+            List<AnswerItem> items,
+            @JsonProperty("has_more") boolean hasMore) {
+        public StackoverflowAnswersResponse(List<AnswerItem> items) {
+            this(items, false);
+        }
+    }
 
-    record StackoverflowCommentsResponse(List<CommentItem> items) {}
+    record StackoverflowCommentsResponse(
+            List<CommentItem> items,
+            @JsonProperty("has_more") boolean hasMore) {
+        public StackoverflowCommentsResponse(List<CommentItem> items) {
+            this(items, false);
+        }
+    }
 }

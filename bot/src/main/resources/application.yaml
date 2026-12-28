@@ -2,6 +2,13 @@ server:
   port: 8080
 
 spring:
+  data:
+    redis:
+      host: ${VALKEY_HOST:localhost}
+      port: ${VALKEY_PORT:6379}
+      password: ${VALKEY_PASSWORD:}
+      connect-timeout: 2s
+      timeout: 2s
   application:
     name: bot
   kafka:
@@ -24,10 +31,12 @@ spring:
         spring.json.add.type.headers: false
 
 app:
+  service-token: ${APP_SERVICE_TOKEN:}
   notifications:
     transport: ${APP_NOTIFICATIONS_TRANSPORT:kafka} # kafka | http
 
   kafka:
+    serialization-format: ${APP_KAFKA_SERIALIZATION_FORMAT:json}
     topic: ${APP_KAFKA_TOPIC:link.processed-updates}
     dlq-topic: ${APP_KAFKA_DLQ_TOPIC:link-updates-dlq}
     group-id: ${APP_KAFKA_GROUP_ID:bot-notifications}
@@ -35,7 +44,6 @@ app:
     retry-backoff-ms: ${APP_KAFKA_RETRY_BACKOFF_MS:1000}
     partitions: ${APP_KAFKA_TOPIC_PARTITIONS:6}
     replication-factor: ${APP_KAFKA_TOPIC_REPLICATION_FACTOR:3}
-    serialization-format: ${APP_KAFKA_SERIALIZATION_FORMAT:json} # json | avro
     schema-registry-url: ${APP_KAFKA_SCHEMA_REGISTRY_URL:http://localhost:8086}
 
   telegram:

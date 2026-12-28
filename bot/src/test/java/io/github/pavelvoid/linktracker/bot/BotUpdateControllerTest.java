@@ -18,7 +18,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultMatcher;
 
-@WebMvcTest(BotUpdateController.class)
+@WebMvcTest(controllers = BotUpdateController.class, properties = "app.notifications.transport=http")
 class BotUpdateControllerTest {
 
     @Autowired

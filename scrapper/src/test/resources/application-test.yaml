@@ -2,6 +2,8 @@ server:
   port: 8081
 
 spring:
+  liquibase:
+    enabled: false
   cache:
     type: redis
   data:
@@ -17,20 +19,10 @@ spring:
     enabled: false
 
 app:
+  service-token: test-service-token
   cache:
     ttl: 300000
     enabled: true
-    l1:
-      enabled: true
-      ttl-minutes: 1
-      max-size: 100
-    l2:
-      enabled: true
-      ttl-minutes: 2
-    client-tracking:
-      enabled: true
-      prefix: "userLinks::"
-
   notifications:
     transport: http
 
@@ -45,11 +37,12 @@ app:
     access-token: test-token
   github:
     base-url: ${wiremock.server.baseUrl}
-    token: test-github-token
+    token: ""
   bot:
     base-url: ${wiremock.server.baseUrl:http://localhost:8080}
   scheduler:
     interval: 999999999
+    poll-delay-ms: 999999999
     batch-size: 100
     parallelism: 1
     report-chat-id: 0

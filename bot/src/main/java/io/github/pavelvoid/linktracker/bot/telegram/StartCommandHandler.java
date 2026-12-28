@@ -10,6 +10,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.HttpClientErrorException;
+import org.springframework.web.client.HttpStatusCodeException;
 
 @Slf4j
 @Component
@@ -41,13 +42,19 @@ public class StartCommandHandler implements CommandHandler {
         } catch (HttpClientErrorException.Conflict e) {
             telegramBot.execute(new SendMessage(
                     chatId, "Вы уже зарегистрированы. Используйте /help для просмотра доступных команд."));
+        } catch (HttpStatusCodeException e) {
+            if (e.getStatusCode().is4xxClientError() && e.getStatusCode().value() != 429) {
+                telegramBot.execute(new SendMessage(chatId, "Произошла ошибка при регистрации чата."));
+                return;
+            }
+            throw e;
         } catch (Exception e) {
             log.atError()
                     .addKeyValue("event", "start_error")
                     .addKeyValue("chatId", chatId)
                     .setCause(e)
                     .log("Ошибка при регистрации чата");
-            telegramBot.execute(new SendMessage(chatId, "Произошла ошибка при регистрации. Попробуйте позже."));
+            throw new IllegalStateException("Ошибка при регистрации чата", e);
         }
     }
 }

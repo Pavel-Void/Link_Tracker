@@ -23,13 +23,18 @@ public class RawUpdateProcessor {
         if (!updateFilter.shouldKeep(update)) {
             return List.of();
         }
-        String summary = summarizationService.maybeSummarize(update.description());
-        Priority priority = prioritizer.prioritize(update.description());
-
         List<Long> chatIds = update.tgChatIds();
-        if (chatIds == null || chatIds.isEmpty()) {
-            return List.of();
+        if (chatIds == null
+                || chatIds.isEmpty()
+                || chatIds.stream().anyMatch(java.util.Objects::isNull)
+                || update.id() == null
+                || update.url() == null
+                || update.url().isBlank()) {
+            throw new IllegalArgumentException("Invalid notification recipients or link");
         }
-        return List.of(new ProcessedLinkUpdate(update.id(), update.url(), summary, chatIds, priority.name()));
+        String summary = summarizationService.maybeSummarize(update.url(), update.description());
+        Priority priority = prioritizer.prioritize(update.description());
+        return List.of(new ProcessedLinkUpdate(
+                update.id(), update.url(), summary, chatIds, priority.name(), update.eventId()));
     }
 }

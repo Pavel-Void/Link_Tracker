@@ -21,7 +21,6 @@ public class HuggingFaceProperties {
     @NotBlank
     private String model;
 
-    @NotBlank
     private String token;
 
     @Min(1)

@@ -3,20 +3,27 @@ package io.github.pavelvoid.linktracker.ai.client.huggingface;
 import io.github.pavelvoid.linktracker.ai.properties.HuggingFaceProperties;
 import java.util.List;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
+import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 
 @Slf4j
 @Component
+@ConditionalOnProperty(prefix = "ai-agent.summarization", name = "provider", havingValue = "huggingface")
 public class HuggingFaceClient {
 
     private final RestClient restClient;
     private final HuggingFaceProperties properties;
 
     public HuggingFaceClient(RestClient.Builder restClientBuilder, HuggingFaceProperties properties) {
+        var factory = new SimpleClientHttpRequestFactory();
+        factory.setConnectTimeout(1500);
+        factory.setReadTimeout(3000);
         this.restClient = restClientBuilder
+                .requestFactory(factory)
                 .baseUrl(properties.getBaseUrl())
                 .defaultHeader(HttpHeaders.AUTHORIZATION, "Bearer " + properties.getToken())
                 .defaultHeader(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_JSON_VALUE)
@@ -32,7 +39,9 @@ public class HuggingFaceClient {
             return text;
         }
 
-        String prompt = "Summarize the following update in 2-3 sentences.\n\n" + text;
+        String prompt = text.substring(0, Math.min(2000, text.length()))
+                .replaceAll("(?m)^Пользователь:.*$", "")
+                .replaceAll("https?://\\S+", "[URL]");
 
         HuggingFaceRequest request = new HuggingFaceRequest(
                 prompt,
@@ -43,7 +52,7 @@ public class HuggingFaceClient {
             @SuppressWarnings("unchecked")
             List<java.util.Map<String, Object>> response = restClient
                     .post()
-                    .uri("/models/{model}", properties.getModel())
+                    .uri("/models/" + properties.getModel())
                     .body(request)
                     .retrieve()
                     .body(List.class);
@@ -55,7 +64,9 @@ public class HuggingFaceClient {
             Object summary = response.getFirst().get("summary_text");
             return summary == null ? text : summary.toString();
         } catch (Exception e) {
-            log.atError().setCause(e).log("Error calling Hugging Face API, returning original text");
+            log.warn(
+                    "Hugging Face unavailable ({}), using original text",
+                    e.getClass().getSimpleName());
             return text;
         }
     }

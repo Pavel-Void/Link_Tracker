@@ -6,10 +6,8 @@ import io.github.pavelvoid.linktracker.bot.metrics.BotMetrics;
 import io.github.pavelvoid.linktracker.bot.telegram.tracking.DialogHandler;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
-@Slf4j
 @Component
 @RequiredArgsConstructor
 public class CommandDispatcher {
@@ -25,28 +23,27 @@ public class CommandDispatcher {
             return;
         }
 
-        if (dialogHandler.handle(message)) {
-            metrics.recordCommandDuration("command", "dialog", 0);
-            return;
+        long start = System.nanoTime();
+        String label = "dialog";
+        try {
+            if (dialogHandler.handle(message)) return;
+            String command = message.text().trim().split("\\s+", 2)[0];
+            label = "unknown";
+            for (TelegramCommand known : TelegramCommand.values()) {
+                if (known.command().equalsIgnoreCase(command)) {
+                    label = known.command();
+                    break;
+                }
+            }
+            metrics.incCommandRequest(label);
+            handlers.stream()
+                    .filter(h -> !(h instanceof UnknownCommandHandler))
+                    .filter(h -> h.supports(command))
+                    .findFirst()
+                    .orElse(unknownHandler)
+                    .handle(message);
+        } finally {
+            metrics.recordCommandDuration("command", label, (System.nanoTime() - start) / 1_000_000L);
         }
-
-        String command = message.text().trim().split("\\s+", 2)[0];
-        log.atInfo()
-                .addKeyValue("event", "command_received")
-                .addKeyValue("command", command)
-                .addKeyValue("chatId", message.chat().id())
-                .log("Команда получена");
-
-        metrics.incCommandRequest(command);
-
-        CommandHandler handler = handlers.stream()
-                .filter(h -> !(h instanceof UnknownCommandHandler))
-                .filter(h -> h.supports(command))
-                .findFirst()
-                .orElse(unknownHandler);
-
-        long start = System.currentTimeMillis();
-        handler.handle(message);
-        metrics.recordCommandDuration("command", command, System.currentTimeMillis() - start);
     }
 }

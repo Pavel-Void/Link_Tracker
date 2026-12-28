@@ -7,13 +7,17 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import io.github.pavelvoid.linktracker.scrapper.client.BotClient;
 import io.github.pavelvoid.linktracker.scrapper.dto.LinkUpdate;
 import io.github.pavelvoid.linktracker.scrapper.metrics.ScrapperMetrics;
 import io.github.pavelvoid.linktracker.scrapper.outbox.OutboxEventPublisher;
 import io.github.pavelvoid.linktracker.scrapper.outbox.OutboxEventRepository;
 import io.github.pavelvoid.linktracker.scrapper.outbox.OutboxRelayScheduler;
 import io.github.pavelvoid.linktracker.scrapper.properties.OutboxProperties;
+import io.github.pavelvoid.linktracker.scrapper.sender.HttpMessageSender;
 import java.time.Duration;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import org.awaitility.Awaitility;
@@ -24,6 +28,8 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Mockito;
 
 class OutboxRelaySchedulerTest {
+
+    private static final OffsetDateTime LEASE_AT = OffsetDateTime.of(2026, 12, 17, 12, 0, 0, 0, ZoneOffset.UTC);
 
     private OutboxEventRepository repository;
     private OutboxEventPublisher publisher;
@@ -54,7 +60,7 @@ class OutboxRelaySchedulerTest {
         LinkUpdate update = new LinkUpdate(1L, "https://github.com/acme/repo", "new commit", "author", List.of(100L));
         String payload = objectMapper.writeValueAsString(update);
 
-        var event = new OutboxEventRepository.OutboxEvent(10L, "link.raw-updates", "1", payload, 0);
+        var event = event(10L, "1", payload, 0);
 
         when(repository.claimPendingBatch(anyInt())).thenReturn(List.of(event));
 
@@ -62,7 +68,40 @@ class OutboxRelaySchedulerTest {
 
         verify(repository).requeueStuckInProgress(Duration.ofSeconds(300));
         verify(publisher).publishAsync(eq("link.raw-updates"), eq("1"), eq(update));
-        verify(repository).markSent(10L);
+        verify(repository).markSent(10L, LEASE_AT);
+    }
+
+    @Test
+    void publishPendingEvents_httpAccepts_marksSentWithoutKafka() throws Exception {
+        LinkUpdate update = new LinkUpdate(7L, "https://github.com/acme/repo", "new", "author", List.of(100L));
+        var event = event(70L, "7", objectMapper.writeValueAsString(update), 0);
+        when(repository.claimPendingBatch(anyInt())).thenReturn(List.of(event));
+        BotClient botClient = Mockito.mock(BotClient.class);
+        scheduler.setHttpMessageSender(new HttpMessageSender(botClient));
+
+        scheduler.publishPendingEvents();
+
+        verify(botClient).sendUpdate(update);
+        verify(repository).markSent(70L, LEASE_AT);
+        verify(publisher, Mockito.never()).publishAsync(Mockito.anyString(), Mockito.anyString(), Mockito.any());
+    }
+
+    @Test
+    void publishPendingEvents_httpFails_fallsBackToKafka() throws Exception {
+        LinkUpdate update = new LinkUpdate(8L, "https://github.com/acme/repo", "new", "author", List.of(100L));
+        var event = event(80L, "8", objectMapper.writeValueAsString(update), 0);
+        when(repository.claimPendingBatch(anyInt())).thenReturn(List.of(event));
+        BotClient botClient = Mockito.mock(BotClient.class);
+        Mockito.doThrow(new RuntimeException("HTTP unavailable"))
+                .when(botClient)
+                .sendUpdate(update);
+        scheduler.setHttpMessageSender(new HttpMessageSender(botClient));
+
+        scheduler.publishPendingEvents();
+
+        verify(botClient).sendUpdate(update);
+        verify(publisher).publishAsync(eq("link.raw-updates"), eq("8"), eq(update));
+        verify(repository).markSent(80L, LEASE_AT);
     }
 
     @Test
@@ -71,7 +110,7 @@ class OutboxRelaySchedulerTest {
         LinkUpdate update = new LinkUpdate(2L, "https://github.com/acme/repo", "new commit", "author", List.of(100L));
         String payload = objectMapper.writeValueAsString(update);
 
-        var event = new OutboxEventRepository.OutboxEvent(20L, "link.raw-updates", "2", payload, 0);
+        var event = event(20L, "2", payload, 0);
 
         when(repository.claimPendingBatch(anyInt())).thenReturn(List.of(event));
         when(publisher.publishAsync(eq("link.raw-updates"), eq("2"), eq(update)))
@@ -80,7 +119,8 @@ class OutboxRelaySchedulerTest {
         scheduler.publishPendingEvents();
 
         ArgumentCaptor<Integer> attemptsCaptor = ArgumentCaptor.forClass(Integer.class);
-        verify(repository).markRetry(eq(20L), attemptsCaptor.capture(), Mockito.any(), Mockito.contains("Kafka"));
+        verify(repository)
+                .markRetry(eq(20L), eq(LEASE_AT), attemptsCaptor.capture(), Mockito.any(), Mockito.contains("Kafka"));
         assertThat(attemptsCaptor.getValue()).isEqualTo(1);
     }
 
@@ -90,7 +130,7 @@ class OutboxRelaySchedulerTest {
         LinkUpdate update = new LinkUpdate(3L, "https://github.com/acme/repo", "new commit", "author", List.of(100L));
         String payload = objectMapper.writeValueAsString(update);
 
-        var event = new OutboxEventRepository.OutboxEvent(30L, "link.raw-updates", "3", payload, 2);
+        var event = event(30L, "3", payload, 2);
 
         when(repository.claimPendingBatch(anyInt())).thenReturn(List.of(event));
         when(publisher.publishAsync(eq("link.raw-updates"), eq("3"), eq(update)))
@@ -98,19 +138,19 @@ class OutboxRelaySchedulerTest {
 
         scheduler.publishPendingEvents();
 
-        verify(repository).markDead(eq(30L), eq(3), Mockito.contains("Kafka"));
+        verify(repository).markDead(eq(30L), eq(LEASE_AT), eq(3), Mockito.contains("Kafka"));
     }
 
     @Test
     @DisplayName("Outbox relay: битый JSON payload после исчерпания попыток помечается DEAD")
     void publishPendingEvents_invalidJsonOnLastAttempt_marksDead() {
-        var event = new OutboxEventRepository.OutboxEvent(40L, "link.raw-updates", "4", "not-json", 2);
+        var event = event(40L, "4", "not-json", 2);
 
         when(repository.claimPendingBatch(anyInt())).thenReturn(List.of(event));
 
         scheduler.publishPendingEvents();
 
-        verify(repository).markDead(eq(40L), eq(3), Mockito.anyString());
+        verify(repository).markDead(eq(40L), eq(LEASE_AT), eq(3), Mockito.anyString());
     }
 
     @Test
@@ -118,10 +158,8 @@ class OutboxRelaySchedulerTest {
     void publishPendingEvents_batchDispatchesAllEventsBeforeCompletion() throws Exception {
         LinkUpdate first = new LinkUpdate(11L, "https://github.com/acme/repo-1", "a", "author", List.of(100L));
         LinkUpdate second = new LinkUpdate(12L, "https://github.com/acme/repo-2", "b", "author", List.of(100L));
-        var event1 = new OutboxEventRepository.OutboxEvent(
-                101L, "link.raw-updates", "11", objectMapper.writeValueAsString(first), 0);
-        var event2 = new OutboxEventRepository.OutboxEvent(
-                102L, "link.raw-updates", "12", objectMapper.writeValueAsString(second), 0);
+        var event1 = event(101L, "11", objectMapper.writeValueAsString(first), 0);
+        var event2 = event(102L, "12", objectMapper.writeValueAsString(second), 0);
         var firstFuture = new CompletableFuture<Void>();
         var secondFuture = new CompletableFuture<Void>();
 
@@ -138,14 +176,29 @@ class OutboxRelaySchedulerTest {
             verify(publisher).publishAsync(eq("link.raw-updates"), eq("11"), eq(first));
             verify(publisher).publishAsync(eq("link.raw-updates"), eq("12"), eq(second));
         });
-        verify(repository, Mockito.never()).markSent(101L);
-        verify(repository, Mockito.never()).markSent(102L);
+        verify(repository, Mockito.never()).markSent(Mockito.anyLong(), Mockito.any());
 
         firstFuture.complete(null);
         secondFuture.complete(null);
         schedulerThread.join();
 
-        verify(repository).markSent(101L);
-        verify(repository).markSent(102L);
+        verify(repository).markSent(101L, LEASE_AT);
+        verify(repository).markSent(102L, LEASE_AT);
+    }
+
+    @Test
+    void publishPendingEvents_staleLeaseDoesNotLogDeliverySuccess() throws Exception {
+        LinkUpdate update = new LinkUpdate(13L, "https://github.com/acme/repo", "new", "author", List.of(100L));
+        when(repository.claimPendingBatch(anyInt()))
+                .thenReturn(List.of(event(103L, "13", objectMapper.writeValueAsString(update), 0)));
+        when(repository.markSent(103L, LEASE_AT)).thenReturn(0);
+
+        scheduler.publishPendingEvents();
+
+        verify(repository).markSent(103L, LEASE_AT);
+    }
+
+    private OutboxEventRepository.OutboxEvent event(long id, String key, String payload, int attempts) {
+        return new OutboxEventRepository.OutboxEvent(id, "link.raw-updates", key, payload, attempts, LEASE_AT);
     }
 }

@@ -75,7 +75,9 @@ class KafkaNotificationIntegrationTest {
     @BeforeEach
     void setUp() {
         reset(telegramBot);
-        when(telegramBot.execute(any())).thenReturn(null);
+        var success = org.mockito.Mockito.mock(com.pengrad.telegrambot.response.SendResponse.class);
+        when(success.isOk()).thenReturn(true);
+        org.mockito.Mockito.doReturn(success).when(telegramBot).execute(any());
     }
 
     @Test
@@ -101,6 +103,29 @@ class KafkaNotificationIntegrationTest {
 
         Awaitility.await().atMost(Duration.ofSeconds(10)).untilAsserted(() -> verify(telegramBot)
                 .execute(any()));
+    }
+
+    @Autowired
+    private io.github.pavelvoid.linktracker.bot.service.LinkUpdateNotificationService notifications;
+
+    @Test
+    void retriesOnlyRecipientsWithoutConfirmedDelivery() {
+        var success = org.mockito.Mockito.mock(com.pengrad.telegrambot.response.SendResponse.class);
+        when(success.isOk()).thenReturn(true);
+        var unavailable = org.mockito.Mockito.mock(com.pengrad.telegrambot.response.SendResponse.class);
+        when(unavailable.errorCode()).thenReturn(503);
+        org.mockito.Mockito.doReturn(success, unavailable, success)
+                .when(telegramBot)
+                .execute(any());
+        String id = java.util.UUID.randomUUID().toString();
+        var update = new LinkUpdate(1L, "https://github.com/acme/repo", "same", null, List.of(1L, 2L), null, id);
+        org.junit.jupiter.api.Assertions.assertThrows(
+                IllegalStateException.class, () -> notifications.dispatch(update));
+        notifications.dispatch(update);
+        notifications.dispatch(update);
+        verify(telegramBot, org.mockito.Mockito.times(3)).execute(any());
+        notifications.dispatch(new LinkUpdate(1L, update.url(), "same", null, List.of(1L), null, id + "-other"));
+        verify(telegramBot, org.mockito.Mockito.times(4)).execute(any());
     }
 
     @Test

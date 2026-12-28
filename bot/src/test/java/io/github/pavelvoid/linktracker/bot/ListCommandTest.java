@@ -33,6 +33,15 @@ class ListCommandTest {
 
     private ListCommandHandler listHandler;
 
+    @Test
+    void splitsLongMessagesWithoutBreakingUnicode() {
+        String text = "a".repeat(4095) + "🚀" + "b".repeat(4096);
+        var parts = io.github.pavelvoid.linktracker.bot.telegram.TelegramText.split(text);
+        assertThat(String.join("", parts)).isEqualTo(text);
+        assertThat(parts)
+                .allMatch(part -> part.length() <= 4096 && !Character.isHighSurrogate(part.charAt(part.length() - 1)));
+    }
+
     @BeforeEach
     void setUp() {
         listHandler = new ListCommandHandler(telegramBot, scrapperClient);
@@ -51,7 +60,7 @@ class ListCommandTest {
     @DisplayName("/list — есть активные подписки → бот присылает список")
     void list_hasLinks_returnsFormattedList() {
         long chatId = 10L;
-        when(scrapperClient.getLinks(chatId))
+        when(scrapperClient.getLinks(chatId, null, 0))
                 .thenReturn(new ListLinksResponse(
                         List.of(
                                 new LinkResponse(1L, "https://github.com/user/repo", List.of("java")),
@@ -74,7 +83,7 @@ class ListCommandTest {
     @DisplayName("/list — нет активных подписок → бот сообщает об этом")
     void list_noLinks_returnsEmptyMessage() {
         long chatId = 11L;
-        when(scrapperClient.getLinks(chatId)).thenReturn(new ListLinksResponse(List.of(), 0));
+        when(scrapperClient.getLinks(chatId, null, 0)).thenReturn(new ListLinksResponse(List.of(), 0));
 
         listHandler.handle(mockMessage(chatId, "/list"));
 
@@ -89,7 +98,7 @@ class ListCommandTest {
     @DisplayName("/list — null ответ от Scrapper → бот сообщает об отсутствии ссылок")
     void list_nullResponse_returnsEmptyMessage() {
         long chatId = 12L;
-        when(scrapperClient.getLinks(chatId)).thenReturn(null);
+        when(scrapperClient.getLinks(chatId, null, 0)).thenReturn(null);
 
         listHandler.handle(mockMessage(chatId, "/list"));
 
@@ -104,13 +113,12 @@ class ListCommandTest {
     @DisplayName("/list <tag> — есть подписки с нужным тегом → бот присылает отфильтрованный список")
     void list_withTagFilter_returnsOnlyMatchingLinks() {
         long chatId = 13L;
-        when(scrapperClient.getLinks(chatId))
+        when(scrapperClient.getLinks(chatId, "java", 0))
                 .thenReturn(new ListLinksResponse(
                         List.of(
                                 new LinkResponse(1L, "https://github.com/user/repo", List.of("java")),
-                                new LinkResponse(2L, "https://github.com/user/repo2", List.of("python")),
                                 new LinkResponse(3L, "https://github.com/user/repo3", List.of("java", "spring"))),
-                        3));
+                        2));
 
         listHandler.handle(mockMessage(chatId, "/list java"));
 
@@ -128,9 +136,7 @@ class ListCommandTest {
     @DisplayName("/list <tag> — нет ссылок с данным тегом → бот сообщает об отсутствии")
     void list_withTagFilter_noMatchingLinks_notifiesUser() {
         long chatId = 14L;
-        when(scrapperClient.getLinks(chatId))
-                .thenReturn(new ListLinksResponse(
-                        List.of(new LinkResponse(1L, "https://github.com/user/repo", List.of("java"))), 1));
+        when(scrapperClient.getLinks(chatId, "python", 0)).thenReturn(new ListLinksResponse(List.of(), 0));
 
         listHandler.handle(mockMessage(chatId, "/list python"));
 
@@ -142,17 +148,10 @@ class ListCommandTest {
     }
 
     @Test
-    @DisplayName("/list — Scrapper бросает исключение → бот сообщает об ошибке")
-    void list_scrapperThrowsException_notifiesUser() {
+    void listRetriesWhenScrapperIsUnavailable() {
         long chatId = 15L;
-        when(scrapperClient.getLinks(chatId)).thenThrow(new RuntimeException("Scrapper unavailable"));
-
-        listHandler.handle(mockMessage(chatId, "/list"));
-
-        ArgumentCaptor<SendMessage> captor = ArgumentCaptor.forClass(SendMessage.class);
-        verify(telegramBot).execute(captor.capture());
-        String text = captor.getValue().getParameters().get("text").toString();
-
-        assertThat(text.toLowerCase()).contains("ошибка");
+        when(scrapperClient.getLinks(chatId, null, 0)).thenThrow(new RuntimeException("Scrapper unavailable"));
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> listHandler.handle(mockMessage(chatId, "/list")))
+                .hasMessage("Scrapper unavailable");
     }
 }

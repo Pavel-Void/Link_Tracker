@@ -13,6 +13,10 @@ import org.springframework.web.bind.annotation.RestController;
 
 @Slf4j
 @RestController
+@org.springframework.boot.autoconfigure.condition.ConditionalOnProperty(
+        prefix = "app.notifications",
+        name = "transport",
+        havingValue = "http")
 @RequestMapping("/updates")
 @RequiredArgsConstructor
 public class BotUpdateController {
@@ -21,11 +25,7 @@ public class BotUpdateController {
 
     @PostMapping
     public ResponseEntity<Void> receiveUpdate(@Valid @RequestBody LinkUpdate update) {
-        log.atInfo()
-                .addKeyValue("event", "update_received")
-                .addKeyValue("url", update.url())
-                .addKeyValue("chats", update.tgChatIds())
-                .log("Получено обновление от Scrapper");
+        log.atInfo().addKeyValue("event", "update_received").log("Получено обновление от Scrapper");
 
         try {
             notificationService.dispatch(update);

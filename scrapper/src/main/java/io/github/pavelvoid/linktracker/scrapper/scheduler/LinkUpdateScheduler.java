@@ -5,6 +5,7 @@ import static org.apache.commons.collections4.ListUtils.partition;
 import io.github.pavelvoid.linktracker.scrapper.dto.LinkUpdate;
 import io.github.pavelvoid.linktracker.scrapper.properties.SchedulerProperties;
 import io.github.pavelvoid.linktracker.scrapper.sender.MessageSender;
+import jakarta.annotation.PreDestroy;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -14,6 +15,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
+import org.springframework.web.client.RestClientResponseException;
 
 @Slf4j
 @Component
@@ -27,7 +29,16 @@ public class LinkUpdateScheduler {
     private final NotificationDispatchService dispatchService;
     private final SchedulerProperties schedulerProperties;
 
-    @Scheduled(fixedDelayString = "${app.scheduler.interval:60000}")
+    private ExecutorService workers;
+
+    @PreDestroy
+    public void stop() {
+        if (workers != null) {
+            workers.shutdownNow();
+        }
+    }
+
+    @Scheduled(fixedDelayString = "${app.scheduler.poll-delay-ms:${app.scheduler.interval:60000}}")
     public void checkUpdates() {
         int batchSize = schedulerProperties.getBatchSize();
         int parallelism = schedulerProperties.getParallelism();
@@ -42,70 +53,80 @@ public class LinkUpdateScheduler {
                 processOne(link, failed);
             }
         } else {
-            ExecutorService pool = Executors.newFixedThreadPool(parallelism);
+            if (workers == null) {
+                workers = Executors.newFixedThreadPool(
+                        parallelism,
+                        Thread.ofPlatform().daemon(true).name("link-check-", 0).factory());
+            }
+            List<Callable<Void>> tasks = links.stream()
+                    .map(link -> (Callable<Void>) () -> {
+                        processOne(link, failed);
+                        return null;
+                    })
+                    .toList();
             try {
-                List<Callable<Void>> tasks = splitToTasks(links, parallelism, failed);
-                pool.invokeAll(tasks);
+                for (Future<Void> task : workers.invokeAll(tasks)) {
+                    task.get();
+                }
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
-                log.atWarn()
-                        .addKeyValue("event", "scheduler_interrupted")
-                        .setCause(e)
-                        .log("Планировщик прерван");
-            } finally {
-                pool.shutdown();
+                return;
+            } catch (ExecutionException e) {
+                throw new IllegalStateException("Link check failed", e.getCause());
             }
         }
 
         sendFailureReportIfNeeded(failed);
     }
 
-    private List<Callable<Void>> splitToTasks(
-            List<LinkUpdateUseCase.LinkToCheck> links, int parallelism, List<FailedLink> failed) {
-        int chunk = (int) Math.ceil((double) links.size() / Math.min(parallelism, links.size()));
-
-        return partition(links, chunk).stream()
-                .map(partition -> (Callable<Void>) () -> {
-                    for (var link : partition) {
-                        processOne(link, failed);
-                    }
-                    return null;
-                })
-                .toList();
-    }
-
     private void processOne(LinkUpdateUseCase.LinkToCheck link, List<FailedLink> failed) {
         try {
+            Instant checkedAt = Instant.now();
             Instant lastChecked = link.lastCheckedAt() != null ? link.lastCheckedAt() : Instant.EPOCH;
 
             List<LinkEvent> events = checkerService.check(link.url(), lastChecked);
             if (events == null || events.isEmpty()) {
-                useCase.updateLastChecked(link.linkId(), Instant.now());
+                useCase.updateLastChecked(link.linkId(), checkedAt);
                 return;
             }
 
             List<Long> chatIds = useCase.findChatIdsByLinkId(link.linkId());
             if (chatIds == null || chatIds.isEmpty()) {
-                useCase.updateLastChecked(link.linkId(), Instant.now());
+                useCase.updateLastChecked(link.linkId(), checkedAt);
                 return;
             }
 
+            List<LinkUpdate> updates = new ArrayList<>();
             for (LinkEvent event : events) {
                 String description = formatter.format(List.of(event));
-                String author = event.user();
-                dispatchService.sendAndMarkChecked(
-                        link.linkId(),
-                        new LinkUpdate(link.linkId(), link.url(), description, author, chatIds),
-                        Instant.now());
+                for (List<Long> recipients : partition(chatIds, 1000)) {
+                    updates.add(new LinkUpdate(
+                            link.linkId(),
+                            link.url(),
+                            description,
+                            event.user(),
+                            List.copyOf(recipients),
+                            event.eventId()));
+                }
             }
-
+            dispatchService.sendAndMarkChecked(link.linkId(), updates, checkedAt);
         } catch (Exception e) {
-            failed.add(new FailedLink(link.linkId(), link.url(), e.getClass().getSimpleName() + ": " + e.getMessage()));
+            useCase.postpone(link.linkId());
+            String errorType = e.getClass().getSimpleName();
+            Integer httpStatus = e instanceof RestClientResponseException response
+                    ? response.getStatusCode().value()
+                    : null;
+            failed.add(new FailedLink(link.linkId(), errorType));
             log.atError()
                     .addKeyValue("event", "scheduler_link_error")
-                    .addKeyValue("url", link.url())
-                    .setCause(e)
-                    .log("Ошибка при обработке ссылки");
+                    .addKeyValue("linkId", link.linkId())
+                    .addKeyValue("errorType", errorType)
+                    .addKeyValue("httpStatus", httpStatus)
+                    .log(
+                            "Link check failed (linkId={}, errorType={}, httpStatus={})",
+                            link.linkId(),
+                            errorType,
+                            httpStatus);
         }
     }
 
@@ -118,7 +139,7 @@ public class LinkUpdateScheduler {
         sb.append("Scrapper: ошибки обработки ссылок: ").append(failed.size()).append("\n\n");
         for (FailedLink f : failed) {
             sb.append("- ")
-                    .append(f.url())
+                    .append(f.linkId())
                     .append("\n")
                     .append("  ")
                     .append(f.reason())
@@ -128,5 +149,5 @@ public class LinkUpdateScheduler {
         messageSender.send(new LinkUpdate(-1L, "REPORT", sb.toString(), null, List.of(reportChatId)));
     }
 
-    private record FailedLink(long linkId, String url, String reason) {}
+    private record FailedLink(long linkId, String reason) {}
 }

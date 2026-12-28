@@ -12,6 +12,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.HttpClientErrorException;
+import org.springframework.web.client.HttpStatusCodeException;
 
 @Slf4j
 @Component
@@ -49,14 +50,19 @@ public class UntrackCommandHandler implements CommandHandler {
             telegramBot.execute(new SendMessage(chatId, "Ссылка удалена из отслеживания: " + link));
         } catch (HttpClientErrorException.NotFound e) {
             telegramBot.execute(new SendMessage(chatId, "Ссылка не найдена: " + link));
+        } catch (HttpStatusCodeException e) {
+            if (e.getStatusCode().is4xxClientError() && e.getStatusCode().value() != 429) {
+                telegramBot.execute(new SendMessage(chatId, "Произошла ошибка при удалении ссылки."));
+                return;
+            }
+            throw e;
         } catch (Exception e) {
             log.atError()
                     .addKeyValue("event", "untrack_error")
                     .addKeyValue("chatId", chatId)
-                    .addKeyValue("link", link)
                     .setCause(e)
                     .log("Ошибка при удалении ссылки");
-            telegramBot.execute(new SendMessage(chatId, "Произошла ошибка при удалении ссылки."));
+            throw new IllegalStateException("Ошибка при удалении ссылки", e);
         }
     }
 }

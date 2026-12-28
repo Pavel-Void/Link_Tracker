@@ -87,7 +87,9 @@ class ScrapperOutboxKafkaBotIntegrationTest {
     @BeforeEach
     void setUp() {
         reset(telegramBot);
-        when(telegramBot.execute(any())).thenReturn(null);
+        var success = org.mockito.Mockito.mock(com.pengrad.telegrambot.response.SendResponse.class);
+        when(success.isOk()).thenReturn(true);
+        org.mockito.Mockito.doReturn(success).when(telegramBot).execute(any());
 
         JdbcClient jdbcClient = JdbcClient.create(dataSource());
         createOutboxTable(jdbcClient);

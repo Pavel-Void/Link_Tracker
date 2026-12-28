@@ -19,4 +19,12 @@
         <sqlFile path="003_outbox.sql" relativeToChangelogFile="true"/>
     </changeSet>
 
+    <changeSet id="004-scheduling" author="link-tracker">
+        <sqlFile path="004_scheduling.sql" relativeToChangelogFile="true"/>
+    </changeSet>
+
+    <changeSet id="005-check-lease" author="link-tracker">
+        <sqlFile path="005_check_lease.sql" relativeToChangelogFile="true"/>
+    </changeSet>
+
 </databaseChangeLog>

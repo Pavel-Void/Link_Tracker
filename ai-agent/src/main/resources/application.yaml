@@ -16,15 +16,22 @@ spring:
         spring.json.value.default.type: io.github.pavelvoid.linktracker.ai.dto.RawLinkUpdate
         spring.json.use.type.headers: false
       auto-offset-reset: earliest
+      enable-auto-commit: false
+      max-poll-records: 10
     producer:
+      acks: all
       key-serializer: org.apache.kafka.common.serialization.StringSerializer
       value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
       properties:
         spring.json.add.type.headers: false
+        max.block.ms: 3000
+        request.timeout.ms: 4000
+        delivery.timeout.ms: 10000
 
 app:
   kafka:
     raw-topic: ${APP_KAFKA_RAW_TOPIC:link.raw-updates}
+    raw-dlq-topic: ${APP_KAFKA_RAW_DLQ_TOPIC:link.raw-updates-dlq}
     processed-topic: ${APP_KAFKA_PROCESSED_TOPIC:link.processed-updates}
     group-id: ${APP_KAFKA_GROUP_ID:ai-agent}
     partitions: ${APP_KAFKA_TOPIC_PARTITIONS:6}
@@ -37,16 +44,15 @@ ai-agent:
     min-length: 5
   summarization:
     threshold: 300
-    provider: huggingface
+    provider: ${AI_SUMMARIZATION_PROVIDER:stub}
+    allowed-urls: ${AI_SUMMARIZATION_ALLOWED_URLS:}
   huggingface:
-    base-url: https://api-inference.huggingface.co
+    base-url: https://router.huggingface.co/hf-inference
     model: facebook/bart-large-cnn
-    token: ${HF_API_TOKEN}
+    token: ${HF_API_TOKEN:}
     max-length: 180
     min-length: 60
     do-sample: false
   prioritization:
     high-keywords: [ critical, urgent, breaking, security ]
     low-keywords: [ minor, typo, chore, docs ]
-  grouping:
-    window-ms: 15000

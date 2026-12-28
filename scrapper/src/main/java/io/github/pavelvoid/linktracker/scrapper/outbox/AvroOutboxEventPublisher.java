@@ -44,6 +44,8 @@ public class AvroOutboxEventPublisher implements OutboxEventPublisher {
         avroRecord.put("url", update.url());
         avroRecord.put("description", update.description() == null ? "" : update.description());
         avroRecord.put("tgChatIds", update.tgChatIds());
+        avroRecord.put("author", update.author());
+        avroRecord.put("eventId", update.eventId());
         return avroRecord;
     }
 }

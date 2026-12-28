@@ -19,6 +19,9 @@ public class AiAgentKafkaProperties {
     private String rawTopic = "link.raw-updates";
 
     @NotBlank
+    private String rawDlqTopic = "link.raw-updates-dlq";
+
+    @NotBlank
     private String processedTopic = "link.processed-updates";
 
     @NotBlank

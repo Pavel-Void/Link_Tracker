@@ -44,6 +44,10 @@ public class BotMetrics {
                 .increment();
     }
 
+    public void incRejectedNotification() {
+        registry.counter("rejected_notification_total").increment();
+    }
+
     public void incSentNotification() {
         Counter.builder("sent_notification_total").register(registry).increment();
     }

@@ -81,6 +81,7 @@ class CommandDispatcherTest {
         dispatcher.dispatch(update);
 
         verify(unknown).handle(update.message());
+        verify(metrics).incCommandRequest("unknown");
         verify(start, never()).handle(any(Message.class));
         verify(help, never()).handle(any(Message.class));
     }

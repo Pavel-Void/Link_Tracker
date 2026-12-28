@@ -13,8 +13,6 @@ import io.github.pavelvoid.linktracker.scrapper.repository.sql.SqlTagRepository;
 import io.github.pavelvoid.linktracker.scrapper.service.LinkService;
 import java.util.List;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
-import org.springframework.cache.annotation.CacheEvict;
-import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -39,17 +37,17 @@ public class SqlLinkService implements LinkService {
     }
 
     @Override
-    @Cacheable(value = "links", key = "#chatId")
     public ListLinksResponse getLinks(long chatId) {
         long start = System.currentTimeMillis();
         try {
-            var links = subRepo.findLinksByChatId(chatId).stream()
-                    .map(link -> {
-                        long t = System.currentTimeMillis();
-                        List<String> tags = tagRepo.findTagsForSubscription(chatId, link.id());
-                        metrics.recordRequestDuration("database", "tags", System.currentTimeMillis() - t);
-                        return new LinkResponse(link.id(), link.url(), tags);
-                    })
+            var rows = subRepo.findLinksByChatId(chatId);
+            var tagsByLink = tagRepo.findTagsByChatId(chatId).stream()
+                    .collect(java.util.stream.Collectors.groupingBy(
+                            SqlTagRepository.LinkTagRow::linkId,
+                            java.util.stream.Collectors.mapping(
+                                    SqlTagRepository.LinkTagRow::tagName, java.util.stream.Collectors.toList())));
+            var links = rows.stream()
+                    .map(link -> new LinkResponse(link.id(), link.url(), tagsByLink.getOrDefault(link.id(), List.of())))
                     .toList();
             return new ListLinksResponse(links, links.size());
         } finally {
@@ -59,7 +57,6 @@ public class SqlLinkService implements LinkService {
 
     @Override
     @Transactional
-    @CacheEvict(value = "links", key = "#chatId")
     public LinkResponse addLink(long chatId, AddLinkRequest request) {
         long t1 = System.currentTimeMillis();
         long linkId;
@@ -80,6 +77,7 @@ public class SqlLinkService implements LinkService {
 
         long t3 = System.currentTimeMillis();
         try {
+            linkRepo.resetBackoffIfUnsubscribed(linkId);
             subRepo.insert(chatId, linkId);
         } finally {
             metrics.recordRequestDuration("database", "subscriptions", System.currentTimeMillis() - t3);
@@ -115,7 +113,6 @@ public class SqlLinkService implements LinkService {
 
     @Override
     @Transactional
-    @CacheEvict(value = "links", key = "#chatId")
     public LinkResponse removeLink(long chatId, RemoveLinkRequest request) {
         long t1 = System.currentTimeMillis();
         int deleted;

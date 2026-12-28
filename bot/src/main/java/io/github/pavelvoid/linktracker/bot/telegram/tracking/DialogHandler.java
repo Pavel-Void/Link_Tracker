@@ -13,6 +13,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.HttpClientErrorException;
+import org.springframework.web.client.HttpStatusCodeException;
 
 @Slf4j
 @Component
@@ -82,8 +83,6 @@ public class DialogHandler {
         log.atInfo()
                 .addKeyValue("event", "track_add_link")
                 .addKeyValue("chatId", chatId)
-                .addKeyValue("link", link)
-                .addKeyValue("tags", tags)
                 .log("Добавление ссылки");
 
         try {
@@ -93,15 +92,20 @@ public class DialogHandler {
         } catch (HttpClientErrorException.Conflict e) {
             stateStorage.clear(chatId);
             telegramBot.execute(new SendMessage(chatId, "Ссылка уже отслеживается."));
+        } catch (HttpStatusCodeException e) {
+            if (e.getStatusCode().is4xxClientError() && e.getStatusCode().value() != 429) {
+                stateStorage.clear(chatId);
+                telegramBot.execute(new SendMessage(chatId, "Произошла ошибка при добавлении ссылки."));
+                return true;
+            }
+            throw e;
         } catch (Exception e) {
             log.atError()
                     .addKeyValue("event", "track_error")
                     .addKeyValue("chatId", chatId)
-                    .addKeyValue("link", link)
                     .setCause(e)
                     .log("Ошибка при добавлении ссылки");
-            stateStorage.clear(chatId);
-            telegramBot.execute(new SendMessage(chatId, "Произошла ошибка при добавлении ссылки."));
+            throw new IllegalStateException("Ошибка при добавлении ссылки", e);
         }
         return true;
     }

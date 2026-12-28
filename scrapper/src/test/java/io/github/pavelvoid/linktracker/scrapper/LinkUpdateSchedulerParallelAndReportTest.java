@@ -114,11 +114,11 @@ class LinkUpdateSchedulerParallelAndReportTest {
         assertThatCode(scheduler::checkUpdates).doesNotThrowAnyException();
 
         // 1) обновление по OK ссылке отправляется через dispatch service
-        ArgumentCaptor<LinkUpdate> dispatched = ArgumentCaptor.forClass(LinkUpdate.class);
+        ArgumentCaptor<List<LinkUpdate>> dispatched = ArgumentCaptor.captor();
         verify(dispatchService, times(1)).sendAndMarkChecked(eq(ok.linkId()), dispatched.capture(), any());
-        assertThat(dispatched.getValue().url()).isEqualTo(ok.url());
-        assertThat(dispatched.getValue().tgChatIds()).containsExactly(200L);
-        assertThat(dispatched.getValue().description()).isEqualTo("formatted");
+        assertThat(dispatched.getValue().getFirst().url()).isEqualTo(ok.url());
+        assertThat(dispatched.getValue().getFirst().tgChatIds()).containsExactly(200L);
+        assertThat(dispatched.getValue().getFirst().description()).isEqualTo("formatted");
 
         // 2) отчёт (url=REPORT) отправляется отдельным message sender в reportChatId
         ArgumentCaptor<LinkUpdate> reportCaptor = ArgumentCaptor.forClass(LinkUpdate.class);
@@ -126,8 +126,8 @@ class LinkUpdateSchedulerParallelAndReportTest {
         assertThat(List.of(reportCaptor.getValue())).anySatisfy(u -> {
             assertThat(u.url()).isEqualTo("REPORT");
             assertThat(u.tgChatIds()).containsExactly(123L);
-            assertThat(u.description()).contains(broken1.url());
-            assertThat(u.description()).contains(broken2.url());
+            assertThat(u.description()).contains("- 1").doesNotContain(broken1.url());
+            assertThat(u.description()).contains("- 3").doesNotContain(broken2.url());
         });
 
         // updateLastChecked по OK обновляется внутри dispatch service, в scheduler напрямую не вызывается

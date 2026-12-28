@@ -37,6 +37,7 @@
       "type": ["null", "string"],
       "default": null,
       "doc": "Приоритет"
-    }
+    },
+    {"name": "eventId", "type": ["null", "string"], "default": null}
   ]
 }

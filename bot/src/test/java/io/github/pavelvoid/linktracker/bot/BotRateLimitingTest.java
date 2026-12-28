@@ -14,7 +14,7 @@ import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
-@SpringBootTest
+@SpringBootTest(properties = "app.kafka.enabled=false")
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
 @TestPropertySource(properties = {"app.rate-limit.limit-for-period=2", "app.rate-limit.refresh-period=1h"})
@@ -25,6 +25,11 @@ class BotRateLimitingTest {
 
     @MockitoBean
     private LinkUpdateNotificationService notificationService;
+
+    @Test
+    void rejectsMissingToken() throws Exception {
+        mockMvc.perform(post("/updates")).andExpect(status().isUnauthorized());
+    }
 
     @Test
     void whenLimitExceeded_returnsTooManyRequests() throws Exception {
@@ -43,18 +48,22 @@ class BotRateLimitingTest {
         };
 
         mockMvc.perform(post("/updates")
+                        .header("X-Service-Token", "test-service")
                         .with(requestWithIp)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(body))
                 .andExpect(status().isOk());
 
         mockMvc.perform(post("/updates")
+                        .header("X-Service-Token", "test-service")
                         .with(requestWithIp)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(body))
                 .andExpect(status().isOk());
 
         mockMvc.perform(post("/updates")
+                        .header("X-Service-Token", "test-service")
+                        .header("X-Forwarded-For", "192.0.2.1")
                         .with(requestWithIp)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(body))

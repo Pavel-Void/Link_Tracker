@@ -47,7 +47,7 @@ public class ScrapperClient {
         }
     }
 
-    public ListLinksResponse getLinks(long chatId) {
+    public ListLinksResponse getLinks(long chatId, String tag, long after) {
         log.atInfo()
                 .addKeyValue("event", "scrapper_get_links")
                 .addKeyValue("chatId", chatId)
@@ -58,7 +58,11 @@ public class ScrapperClient {
             Supplier<ListLinksResponse> supplier = Retry.decorateSupplier(
                     httpRetry, CircuitBreaker.decorateSupplier(httpCircuitBreaker, () -> scrapperRestClient
                             .get()
-                            .uri("/links")
+                            .uri(builder -> builder.path("/links")
+                                    .queryParam("limit", 20)
+                                    .queryParam("after", after)
+                                    .queryParam("tag", "{tag}")
+                                    .build(tag == null ? "" : tag))
                             .header(TG_CHAT_ID_HEADER, String.valueOf(chatId))
                             .retrieve()
                             .body(ListLinksResponse.class)));
@@ -72,7 +76,6 @@ public class ScrapperClient {
         log.atInfo()
                 .addKeyValue("event", "scrapper_add_link")
                 .addKeyValue("chatId", chatId)
-                .addKeyValue("link", request.link())
                 .log("Добавление ссылки");
 
         long start = System.currentTimeMillis();
@@ -96,7 +99,6 @@ public class ScrapperClient {
         log.atInfo()
                 .addKeyValue("event", "scrapper_remove_link")
                 .addKeyValue("chatId", chatId)
-                .addKeyValue("link", request.link())
                 .log("Удаление ссылки");
 
         long start = System.currentTimeMillis();

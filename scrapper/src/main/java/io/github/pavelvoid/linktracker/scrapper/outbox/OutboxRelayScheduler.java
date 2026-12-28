@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import io.github.pavelvoid.linktracker.scrapper.dto.LinkUpdate;
 import io.github.pavelvoid.linktracker.scrapper.metrics.ScrapperMetrics;
 import io.github.pavelvoid.linktracker.scrapper.properties.OutboxProperties;
+import io.github.pavelvoid.linktracker.scrapper.sender.HttpMessageSender;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -11,6 +12,7 @@ import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
@@ -24,6 +26,20 @@ public class OutboxRelayScheduler {
     private final OutboxProperties outboxProperties;
     private final ObjectMapper objectMapper;
     private final ScrapperMetrics metrics;
+    private HttpMessageSender httpMessageSender;
+
+    @Autowired(required = false)
+    public void setHttpMessageSender(HttpMessageSender httpMessageSender) {
+        this.httpMessageSender = httpMessageSender;
+    }
+
+    @org.springframework.beans.factory.annotation.Value("${app.kafka.outbox.retention-days:7}")
+    private int retentionDays;
+
+    @Scheduled(fixedDelay = 600000, initialDelay = 600000)
+    public void purgeSent() {
+        outboxRepository.deleteExpiredSent(retentionDays);
+    }
 
     @Scheduled(fixedDelayString = "${app.kafka.outbox.poll-interval-ms:1000}")
     public void publishPendingEvents() {
@@ -61,6 +77,18 @@ public class OutboxRelayScheduler {
     private BatchDispatch dispatch(OutboxEventRepository.OutboxEvent event) {
         try {
             LinkUpdate update = objectMapper.readValue(event.payload(), LinkUpdate.class);
+            if (httpMessageSender != null) {
+                try {
+                    httpMessageSender.send(update);
+                    return completedDispatch(event);
+                } catch (RuntimeException httpFailure) {
+                    log.atWarn()
+                            .addKeyValue("event", "outbox_http_delivery_fallback")
+                            .addKeyValue("outboxId", event.id())
+                            .setCause(httpFailure)
+                            .log("HTTP доставка не удалась; используется Kafka fallback");
+                }
+            }
             CompletableFuture<Void> publishFuture =
                     outboxEventPublisher.publishAsync(event.topic(), event.messageKey(), update);
             return new BatchDispatch(event, publishFuture, publishFuture.exceptionally(_ -> null));
@@ -71,6 +99,11 @@ public class OutboxRelayScheduler {
         }
     }
 
+    private BatchDispatch completedDispatch(OutboxEventRepository.OutboxEvent event) {
+        CompletableFuture<Void> completed = CompletableFuture.completedFuture(null);
+        return new BatchDispatch(event, completed, completed);
+    }
+
     private void completeDispatch(BatchDispatch dispatch) {
         OutboxEventRepository.OutboxEvent event = dispatch.event();
         int nextAttempt = event.attempts() + 1;
@@ -79,7 +112,13 @@ public class OutboxRelayScheduler {
 
             long t1 = System.currentTimeMillis();
             try {
-                outboxRepository.markSent(event.id());
+                if (outboxRepository.markSent(event.id(), event.leaseAt()) == 0) {
+                    log.atWarn()
+                            .addKeyValue("event", "outbox_stale_completion")
+                            .addKeyValue("outboxId", event.id())
+                            .log("Outbox lease expired before delivery completion was recorded");
+                    return;
+                }
             } finally {
                 metrics.recordRequestDuration("database", "notification_outbox", System.currentTimeMillis() - t1);
             }
@@ -93,7 +132,11 @@ public class OutboxRelayScheduler {
             if (nextAttempt >= outboxProperties.getMaxAttempts()) {
                 long t2 = System.currentTimeMillis();
                 try {
-                    outboxRepository.markDead(event.id(), nextAttempt, shorten(e.getMessage()));
+                    if (outboxRepository.markDead(event.id(), event.leaseAt(), nextAttempt, shorten(e.getMessage()))
+                            == 0) {
+                        logStaleCompletion(event);
+                        return;
+                    }
                 } finally {
                     metrics.recordRequestDuration("database", "notification_outbox", System.currentTimeMillis() - t2);
                 }
@@ -110,7 +153,12 @@ public class OutboxRelayScheduler {
 
             long t3 = System.currentTimeMillis();
             try {
-                outboxRepository.markRetry(event.id(), nextAttempt, nextAttemptAt, shorten(e.getMessage()));
+                if (outboxRepository.markRetry(
+                                event.id(), event.leaseAt(), nextAttempt, nextAttemptAt, shorten(e.getMessage()))
+                        == 0) {
+                    logStaleCompletion(event);
+                    return;
+                }
             } finally {
                 metrics.recordRequestDuration("database", "notification_outbox", System.currentTimeMillis() - t3);
             }
@@ -134,5 +182,12 @@ public class OutboxRelayScheduler {
             return "Unknown error";
         }
         return text.length() <= 1000 ? text : text.substring(0, 1000);
+    }
+
+    private void logStaleCompletion(OutboxEventRepository.OutboxEvent event) {
+        log.atWarn()
+                .addKeyValue("event", "outbox_stale_completion")
+                .addKeyValue("outboxId", event.id())
+                .log("Outbox lease expired before delivery completion was recorded");
     }
 }

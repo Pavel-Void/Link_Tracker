@@ -37,11 +37,16 @@ import org.springframework.util.backoff.FixedBackOff;
 
 @Configuration
 @EnableKafka
-@ConditionalOnProperty(prefix = "app.notifications", name = "transport", havingValue = "kafka", matchIfMissing = true)
+@ConditionalOnProperty(prefix = "app.kafka", name = "enabled", havingValue = "true", matchIfMissing = true)
 public class KafkaConsumerConfiguration {
 
     @Bean
     public NewTopic linkUpdatesTopic(BotKafkaProperties properties) {
+        if ("avro".equals(properties.getSerializationFormat())
+                && ("link.processed-updates".equals(properties.getTopic())
+                        || "link.raw-updates".equals(properties.getTopic()))) {
+            throw new IllegalStateException("Use APP_KAFKA_TOPIC=link-updates for direct Avro delivery");
+        }
         return TopicBuilder.name(properties.getTopic())
                 .partitions(properties.getPartitions())
                 .replicas(properties.getReplicationFactor())

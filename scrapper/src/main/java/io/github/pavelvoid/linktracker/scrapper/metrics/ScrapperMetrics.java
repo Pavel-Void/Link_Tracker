@@ -37,9 +37,17 @@ public class ScrapperMetrics {
                 .record(millis, TimeUnit.MILLISECONDS);
     }
 
-    public void setLinksOnTrack(String domain, double value) {
-        Gauge.builder("links_on_track_total", () -> value)
-                .tag("tracked_source", domain)
-                .register(registry);
+    private final java.util.concurrent.ConcurrentMap<String, java.util.concurrent.atomic.AtomicLong> active =
+            new java.util.concurrent.ConcurrentHashMap<>();
+
+    public void setLinksOnTrack(String domain, long value) {
+        active.computeIfAbsent(domain, source -> {
+                    var counter = new java.util.concurrent.atomic.AtomicLong();
+                    Gauge.builder("links_on_track_total", counter, java.util.concurrent.atomic.AtomicLong::get)
+                            .tag("tracked_source", source)
+                            .register(registry);
+                    return counter;
+                })
+                .set(value);
     }
 }

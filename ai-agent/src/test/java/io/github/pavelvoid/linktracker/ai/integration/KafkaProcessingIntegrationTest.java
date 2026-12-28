@@ -40,8 +40,7 @@ import org.springframework.test.context.DynamicPropertySource;
             "ai-agent.summarization.threshold=1000",
             "ai-agent.summarization.provider=stub",
             "ai-agent.prioritization.high-keywords[0]=critical",
-            "ai-agent.prioritization.low-keywords[0]=typo",
-            "ai-agent.grouping.window-ms=0"
+            "ai-agent.prioritization.low-keywords[0]=typo"
         })
 @Import(TestcontainersConfiguration.class)
 class KafkaProcessingIntegrationTest {
@@ -78,13 +77,15 @@ class KafkaProcessingIntegrationTest {
     void tc31_shouldPublishProcessedMessage() throws Exception {
         initConsumer();
 
-        RawLinkUpdate raw = new RawLinkUpdate(1L, "url", "critical bug fix in module", "user", List.of(1L));
+        RawLinkUpdate raw =
+                new RawLinkUpdate(1L, "url", "critical bug fix in module", "user", List.of(1L), "event-001");
         kafkaTemplate.send("link.raw-updates", "1", objectMapper.writeValueAsString(raw));
 
         ConsumerRecord<String, String> record = pollOne();
         ProcessedLinkUpdate processed = objectMapper.readValue(record.value(), ProcessedLinkUpdate.class);
 
         assertThat(processed.id()).isEqualTo(1L);
+        assertThat(processed.eventId()).isEqualTo("event-001");
         assertThat(processed.priority()).isEqualTo("HIGH");
     }
 

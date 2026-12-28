@@ -1,6 +1,5 @@
 package io.github.pavelvoid.linktracker.scrapper.properties;
 
-import jakarta.validation.constraints.NotEmpty;
 import lombok.EqualsAndHashCode;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -16,10 +15,8 @@ import org.springframework.validation.annotation.Validated;
 @NoArgsConstructor
 public class StackoverflowProperties {
 
-    @NotEmpty
     private String key;
 
-    @NotEmpty
     private String accessToken;
 
     private String baseUrl = "https://api.stackexchange.com/2.3";

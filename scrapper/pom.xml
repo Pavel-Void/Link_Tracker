@@ -114,8 +114,8 @@
             <scope>runtime</scope>
         </dependency>
         <dependency>
-            <groupId>org.liquibase</groupId>
-            <artifactId>liquibase-core</artifactId>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-liquibase</artifactId>
         </dependency>
         <dependency>
             <groupId>com.github.ben-manes.caffeine</groupId>
@@ -260,15 +260,15 @@
             <resource>
                 <directory>src/main/resources</directory>
             </resource>
+            <resource>
+                <targetPath>migrations</targetPath>
+                <directory>${project.basedir}/../migrations</directory>
+            </resource>
         </resources>
 
         <testResources>
             <testResource>
                 <directory>src/test/resources</directory>
-            </testResource>
-            <testResource>
-                <targetPath>migrations</targetPath>
-                <directory>${project.basedir}/../migrations</directory>
             </testResource>
         </testResources>
 

@@ -19,16 +19,12 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
-import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.system.CapturedOutput;
-import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.context.annotation.Import;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
-import org.testcontainers.shaded.org.awaitility.Awaitility;
 
 @SpringBootTest(
         classes = AiAgentApplication.class,
@@ -44,11 +40,9 @@ import org.testcontainers.shaded.org.awaitility.Awaitility;
             "ai-agent.summarization.threshold=1000",
             "ai-agent.summarization.provider=stub",
             "ai-agent.prioritization.high-keywords[0]=valid",
-            "ai-agent.prioritization.low-keywords[0]=minor",
-            "ai-agent.grouping.window-ms=0"
+            "ai-agent.prioritization.low-keywords[0]=minor"
         })
 @Import(TestcontainersConfiguration.class)
-@ExtendWith(OutputCaptureExtension.class)
 class KafkaRawUpdatesIntegrationTest {
 
     @DynamicPropertySource
@@ -97,7 +91,7 @@ class KafkaRawUpdatesIntegrationTest {
 
     @Test
     @Timeout(30)
-    void tc12_shouldNotCrashOnInvalidMessage(CapturedOutput output) throws Exception {
+    void tc12_shouldNotCrashOnInvalidMessage() throws Exception {
         initConsumer();
 
         kafkaTemplate.send("link.raw-updates", "bad", "{not-a-json");
@@ -109,8 +103,8 @@ class KafkaRawUpdatesIntegrationTest {
         ProcessedLinkUpdate processed = objectMapper.readValue(record.value(), ProcessedLinkUpdate.class);
 
         assertThat(processed.id()).isEqualTo(2L);
-        Awaitility.await().atMost(Duration.ofSeconds(5)).untilAsserted(() -> assertThat(output.getAll())
-                .contains("SerializationException"));
+        consumer.subscribe(List.of("link.raw-updates-dlq"));
+        assertThat(pollOne().key()).isEqualTo("bad");
     }
 
     private void initConsumer() {
@@ -133,6 +127,6 @@ class KafkaRawUpdatesIntegrationTest {
                 return record;
             }
         }
-        throw new AssertionError("No records received from link.processed-updates");
+        throw new AssertionError("No records received from subscribed topic");
     }
 }

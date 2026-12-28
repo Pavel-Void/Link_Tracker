@@ -3,6 +3,7 @@ package io.github.pavelvoid.linktracker.scrapper.client;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import java.time.Instant;
 import java.util.List;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.service.annotation.GetExchange;
@@ -15,23 +16,28 @@ public interface GithubClient {
     GithubRepoResponse getRepository(@PathVariable String owner, @PathVariable String repo);
 
     @GetExchange("/repos/{owner}/{repo}/issues")
-    List<GithubIssueResponse> getIssues(
+    ResponseEntity<List<GithubIssueResponse>> getIssues(
             @PathVariable String owner,
             @PathVariable String repo,
             @RequestParam("state") String state,
-            @RequestParam("since") String sinceIso);
+            @RequestParam("since") String sinceIso,
+            @RequestParam("page") int page,
+            @RequestParam("per_page") int pageSize);
 
     @GetExchange("/repos/{owner}/{repo}/pulls")
-    List<GithubPullResponse> getPulls(
+    ResponseEntity<List<GithubPullResponse>> getPulls(
             @PathVariable String owner,
             @PathVariable String repo,
             @RequestParam("state") String state,
             @RequestParam("sort") String sort,
-            @RequestParam("direction") String direction);
+            @RequestParam("direction") String direction,
+            @RequestParam("page") int page,
+            @RequestParam("per_page") int pageSize);
 
     record GithubRepoResponse(
             @JsonProperty("updated_at") Instant updatedAt,
-            @JsonProperty("pushed_at") Instant pushedAt) {}
+            @JsonProperty("pushed_at") Instant pushedAt,
+            String visibility) {}
 
     record GithubUser(@JsonProperty("login") String login) {}
 

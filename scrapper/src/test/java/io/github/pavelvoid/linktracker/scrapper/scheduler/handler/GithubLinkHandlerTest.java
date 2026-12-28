@@ -59,7 +59,7 @@ class GithubLinkHandlerTest {
         GithubLinkHandler handler = new GithubLinkHandler(githubClient);
         when(githubClient.getIssues(anyString(), anyString(), anyString(), anyString()))
                 .thenReturn(List.of());
-        when(githubClient.getPulls(anyString(), anyString(), anyString(), anyString(), anyString()))
+        when(githubClient.getPulls(anyString(), anyString(), anyString(), anyString(), anyString(), any()))
                 .thenReturn(List.of());
 
         handler.check("https://github.com/owner/repo", null);
@@ -94,7 +94,7 @@ class GithubLinkHandlerTest {
 
         when(githubClient.getIssues(eq("owner"), eq("repo"), eq("all"), anyString()))
                 .thenReturn(List.of(isPr, oldIssue, newIssue));
-        when(githubClient.getPulls(anyString(), anyString(), anyString(), anyString(), anyString()))
+        when(githubClient.getPulls(anyString(), anyString(), anyString(), anyString(), anyString(), any()))
                 .thenReturn(List.of());
 
         List<LinkEvent> events = handler.check("https://github.com/owner/repo", since);
@@ -125,7 +125,7 @@ class GithubLinkHandlerTest {
 
         when(githubClient.getIssues(anyString(), anyString(), anyString(), anyString()))
                 .thenReturn(List.of());
-        when(githubClient.getPulls("owner", "repo", "all", "created", "desc"))
+        when(githubClient.getPulls("owner", "repo", "all", "created", "desc", since))
                 .thenReturn(List.of(newPr, oldPr, shouldNotBeProcessed));
 
         List<LinkEvent> events = handler.check("https://github.com/owner/repo", since);
@@ -153,7 +153,7 @@ class GithubLinkHandlerTest {
 
         when(githubClient.getIssues(eq("owner"), eq("repo"), eq("all"), anyString()))
                 .thenReturn(List.of(issueLater));
-        when(githubClient.getPulls(eq("owner"), eq("repo"), eq("all"), eq("created"), eq("desc")))
+        when(githubClient.getPulls(eq("owner"), eq("repo"), eq("all"), eq("created"), eq("desc"), any()))
                 .thenReturn(List.of(prEarlier));
 
         List<LinkEvent> events = handler.check("https://github.com/owner/repo", since);
@@ -161,5 +161,28 @@ class GithubLinkHandlerTest {
         assertThat(events).hasSize(2);
         assertThat(events.get(0).createdAt()).isEqualTo(Instant.parse("2020-01-03T00:00:00Z"));
         assertThat(events.get(1).createdAt()).isEqualTo(Instant.parse("2020-01-05T00:00:00Z"));
+    }
+
+    @Test
+    void followsNextPageAndKeepsSourceId() {
+        var client = mock(GithubClient.class);
+        var resilient = new ResilientGithubClient(
+                client,
+                io.github.resilience4j.retry.Retry.ofDefaults("test"),
+                io.github.resilience4j.circuitbreaker.CircuitBreaker.ofDefaults("test"),
+                mock(io.github.pavelvoid.linktracker.scrapper.metrics.ScrapperMetrics.class));
+        String since = Instant.EPOCH.toString();
+        var issue = new GithubClient.GithubIssueResponse(42L, "title", "body", Instant.ofEpochSecond(2), null, null);
+        when(client.getIssues("test", "repo", "all", since, 1, 100))
+                .thenReturn(org.springframework.http.ResponseEntity.ok()
+                        .header("Link", "<page2>; rel=\"next\"")
+                        .body(List.of()));
+        when(client.getIssues("test", "repo", "all", since, 2, 100))
+                .thenReturn(org.springframework.http.ResponseEntity.ok(List.of(issue)));
+        when(client.getPulls("test", "repo", "all", "created", "desc", 1, 100))
+                .thenReturn(org.springframework.http.ResponseEntity.ok(List.of()));
+        assertThat(new GithubLinkHandler(resilient).check("https://github.com/test/repo", Instant.EPOCH))
+                .extracting(LinkEvent::eventId)
+                .containsExactly("github:issue:42");
     }
 }

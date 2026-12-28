@@ -32,6 +32,7 @@ public class GithubLinkHandler implements LinkHandler {
 
         RepoId repoId = parseRepoId(url);
         if (repoId == null) return List.of();
+        if (githubClient.restrictedRepository(repoId.owner(), repoId.repo())) return List.of();
 
         List<LinkEvent> events = new ArrayList<>();
         collectIssues(events, repoId, since);
@@ -52,8 +53,6 @@ public class GithubLinkHandler implements LinkHandler {
         String sinceIso = since.truncatedTo(ChronoUnit.SECONDS).toString();
         List<io.github.pavelvoid.linktracker.scrapper.client.GithubClient.GithubIssueResponse> issues =
                 githubClient.getIssues(repoId.owner(), repoId.repo(), "all", sinceIso);
-        if (issues == null) return;
-
         for (var issue : issues) {
             boolean skip = issue.pullRequest() != null
                     || (issue.createdAt() != null && !issue.createdAt().isAfter(since));
@@ -67,15 +66,14 @@ public class GithubLinkHandler implements LinkHandler {
                     issue.title(),
                     issue.user() != null ? issue.user().login() : null,
                     issue.createdAt(),
-                    LinkHandler.preview200(issue.body())));
+                    LinkHandler.preview200(issue.body()),
+                    "github:issue:" + issue.id()));
         }
     }
 
     private void collectPulls(List<LinkEvent> events, RepoId repoId, Instant since) {
         List<io.github.pavelvoid.linktracker.scrapper.client.GithubClient.GithubPullResponse> pulls =
-                githubClient.getPulls(repoId.owner(), repoId.repo(), "all", "created", "desc");
-        if (pulls == null) return;
-
+                githubClient.getPulls(repoId.owner(), repoId.repo(), "all", "created", "desc", since);
         for (var pr : pulls) {
             if (pr.createdAt() != null && !pr.createdAt().isAfter(since)) {
                 break;
@@ -87,7 +85,8 @@ public class GithubLinkHandler implements LinkHandler {
                     pr.title(),
                     pr.user() != null ? pr.user().login() : null,
                     pr.createdAt(),
-                    LinkHandler.preview200(pr.body())));
+                    LinkHandler.preview200(pr.body()),
+                    "github:pull:" + pr.id()));
         }
     }
 

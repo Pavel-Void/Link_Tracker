@@ -13,7 +13,8 @@ import org.springframework.stereotype.Repository;
 @RequiredArgsConstructor
 public class OutboxEventRepository {
 
-    public record OutboxEvent(long id, String topic, String messageKey, String payload, int attempts) {}
+    public record OutboxEvent(
+            long id, String topic, String messageKey, String payload, int attempts, OffsetDateTime leaseAt) {}
 
     private final JdbcClient jdbc;
 
@@ -56,7 +57,7 @@ public class OutboxEventRepository {
                     updated_at = now()
                 from claimed
                 where o.id = claimed.id
-                returning o.id, o.topic, o.message_key, o.payload, o.attempts
+                returning o.id, o.topic, o.message_key, o.payload, o.attempts, o.updated_at as lease_at
                 """)
                 .param("limit", limit)
                 .query((rs, ignored) -> new OutboxEvent(
@@ -64,47 +65,61 @@ public class OutboxEventRepository {
                         rs.getString("topic"),
                         rs.getString("message_key"),
                         rs.getString("payload"),
-                        rs.getInt("attempts")))
+                        rs.getInt("attempts"),
+                        rs.getObject("lease_at", OffsetDateTime.class)))
                 .list();
     }
 
-    public void markSent(long id) {
-        jdbc.sql("""
+    public int deleteExpiredSent(int days) {
+        if (days < 1) return 0;
+        return jdbc.sql("""
+            delete from notification_outbox where id in (
+                select id from notification_outbox
+                where status = 'SENT' and sent_at < now() - :days * interval '1 day'
+                order by sent_at limit 10000 for update skip locked
+            )
+            """).param("days", days).update();
+    }
+
+    public int markSent(long id, OffsetDateTime leaseAt) {
+        return jdbc.sql("""
                 update notification_outbox
                 set status = 'SENT',
                     sent_at = now(),
                     updated_at = now()
-                where id = :id
-                """).param("id", id).update();
+                where id = :id and status = 'IN_PROGRESS' and updated_at = :leaseAt
+                """).param("id", id).param("leaseAt", leaseAt).update();
     }
 
-    public void markRetry(long id, int attempts, Instant nextAttemptAt, String error) {
-        jdbc.sql("""
+    public int markRetry(long id, OffsetDateTime leaseAt, int attempts, Instant nextAttemptAt, String error) {
+        return jdbc.sql("""
                 update notification_outbox
                 set status = 'PENDING',
                     attempts = :attempts,
                     next_attempt_at = :nextAttemptAt,
                     last_error = :error,
                     updated_at = now()
-                where id = :id
+                where id = :id and status = 'IN_PROGRESS' and updated_at = :leaseAt
                 """)
                 .param("id", id)
+                .param("leaseAt", leaseAt)
                 .param("attempts", attempts)
                 .param("nextAttemptAt", OffsetDateTime.ofInstant(nextAttemptAt, ZoneOffset.UTC))
                 .param("error", error)
                 .update();
     }
 
-    public void markDead(long id, int attempts, String error) {
-        jdbc.sql("""
+    public int markDead(long id, OffsetDateTime leaseAt, int attempts, String error) {
+        return jdbc.sql("""
                 update notification_outbox
                 set status = 'DEAD',
                     attempts = :attempts,
                     last_error = :error,
                     updated_at = now()
-                where id = :id
+                where id = :id and status = 'IN_PROGRESS' and updated_at = :leaseAt
                 """)
                 .param("id", id)
+                .param("leaseAt", leaseAt)
                 .param("attempts", attempts)
                 .param("error", error)
                 .update();

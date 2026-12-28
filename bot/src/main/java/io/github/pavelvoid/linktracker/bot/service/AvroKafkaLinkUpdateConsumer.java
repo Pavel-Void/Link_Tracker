@@ -17,12 +17,11 @@ import org.springframework.stereotype.Component;
 @Slf4j
 @Component
 @RequiredArgsConstructor
-@ConditionalOnProperty(prefix = "app.notifications", name = "transport", havingValue = "kafka", matchIfMissing = true)
+@ConditionalOnProperty(prefix = "app.kafka", name = "enabled", havingValue = "true", matchIfMissing = true)
 @ConditionalOnProperty(prefix = "app.kafka", name = "serialization-format", havingValue = "avro")
 public class AvroKafkaLinkUpdateConsumer {
 
     private final LinkUpdateProcessor linkUpdateProcessor;
-    private final ProcessedUpdatesStore processedUpdatesStore;
 
     @KafkaListener(
             id = "avroLinkUpdatesListener",
@@ -31,24 +30,8 @@ public class AvroKafkaLinkUpdateConsumer {
             containerFactory = "avroLinkUpdatesKafkaListenerContainerFactory")
     public void consume(@Payload(required = false) Object payload) {
         LinkUpdate update = toLinkUpdate(payload);
-        if (!processedUpdatesStore.markProcessingStarted(update)) {
-            log.atInfo()
-                    .addKeyValue("event", "kafka_avro_update_skipped_duplicate")
-                    .addKeyValue("updateId", update.id())
-                    .log("Повторное Avro Kafka-сообщение пропущено");
-            return;
-        }
-        try {
-            linkUpdateProcessor.process(update);
-        } catch (RuntimeException e) {
-            processedUpdatesStore.forget(update);
-            throw e;
-        }
-        log.atInfo()
-                .addKeyValue("event", "kafka_avro_update_consumed")
-                .addKeyValue("url", update.url())
-                .addKeyValue("chats", update.tgChatIds())
-                .log("Kafka Avro-сообщение обработано");
+        linkUpdateProcessor.process(update);
+        log.atInfo().addKeyValue("event", "kafka_avro_update_consumed").log("Kafka Avro-сообщение обработано");
     }
 
     private LinkUpdate toLinkUpdate(Object payload) {
@@ -73,7 +56,8 @@ public class AvroKafkaLinkUpdateConsumer {
 
             List<Long> chatIds = toLongList(field(payload, "tgChatIds"));
 
-            return new LinkUpdate(id, url, description, author, chatIds, priority);
+            return new LinkUpdate(
+                    id, url, description, author, chatIds, priority, toStringValue(field(payload, "eventId")));
         } catch (RuntimeException e) {
             throw new LinkUpdateValidationException("Невалидное Avro-сообщение: " + e.getMessage());
         } catch (Exception e) {

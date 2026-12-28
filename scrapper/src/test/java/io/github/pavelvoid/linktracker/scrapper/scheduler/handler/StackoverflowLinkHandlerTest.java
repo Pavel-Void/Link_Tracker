@@ -6,7 +6,6 @@ import static org.mockito.Mockito.*;
 
 import io.github.pavelvoid.linktracker.scrapper.client.ResilientStackoverflowClient;
 import io.github.pavelvoid.linktracker.scrapper.client.StackoverflowClient;
-import io.github.pavelvoid.linktracker.scrapper.properties.StackoverflowProperties;
 import io.github.pavelvoid.linktracker.scrapper.scheduler.LinkEvent;
 import java.time.Instant;
 import java.util.List;
@@ -22,13 +21,10 @@ class StackoverflowLinkHandlerTest {
     @Mock
     ResilientStackoverflowClient stackoverflowClient;
 
-    @Mock
-    StackoverflowProperties properties;
-
     @Test
     @DisplayName("supports(): распознаёт stackoverflow.com/questions/<id>")
     void supports_stackoverflowQuestionUrl_true() {
-        StackoverflowLinkHandler handler = new StackoverflowLinkHandler(stackoverflowClient, properties);
+        StackoverflowLinkHandler handler = new StackoverflowLinkHandler(stackoverflowClient);
 
         assertThat(handler.supports("https://stackoverflow.com/questions/12345"))
                 .isTrue();
@@ -39,7 +35,7 @@ class StackoverflowLinkHandlerTest {
     @Test
     @DisplayName("supports(): отклоняет null и невалидные URL")
     void supports_invalid_false() {
-        StackoverflowLinkHandler handler = new StackoverflowLinkHandler(stackoverflowClient, properties);
+        StackoverflowLinkHandler handler = new StackoverflowLinkHandler(stackoverflowClient);
 
         assertThat(handler.supports(null)).isFalse();
         assertThat(handler.supports("https://stackoverflow.com/questions/abc")).isFalse();
@@ -49,7 +45,7 @@ class StackoverflowLinkHandlerTest {
     @Test
     @DisplayName("check(): невалидный URL -> пусто и нет вызовов клиента")
     void check_invalidUrl_returnsEmptyAndDoesNotCallClient() {
-        StackoverflowLinkHandler handler = new StackoverflowLinkHandler(stackoverflowClient, properties);
+        StackoverflowLinkHandler handler = new StackoverflowLinkHandler(stackoverflowClient);
 
         List<LinkEvent> events = handler.check("https://example.com/questions/123", Instant.EPOCH);
 
@@ -60,18 +56,16 @@ class StackoverflowLinkHandlerTest {
     @Test
     @DisplayName("check(): формирует события Answer/Comment, фильтрует по sinceExclusive и сортирует")
     void check_filtersAndSortsAndUsesTitle() {
-        StackoverflowLinkHandler handler = new StackoverflowLinkHandler(stackoverflowClient, properties);
-        when(properties.getKey()).thenReturn("k");
-        when(properties.getAccessToken()).thenReturn("t");
+        StackoverflowLinkHandler handler = new StackoverflowLinkHandler(stackoverflowClient);
 
         String url = "https://stackoverflow.com/questions/12345";
         Instant since = Instant.parse("2020-01-01T00:00:00Z");
 
-        when(stackoverflowClient.getQuestion(eq(12345L), anyString(), anyString(), anyString(), anyString()))
+        when(stackoverflowClient.getQuestion(eq(12345L), anyString(), anyString()))
                 .thenReturn(new StackoverflowClient.StackoverflowQuestionsResponse(
                         List.of(new StackoverflowClient.QuestionItem(12345L, "Question title", null))));
 
-        when(stackoverflowClient.getAnswers(eq(12345L), anyString(), anyString(), anyString(), anyString()))
+        when(stackoverflowClient.getAnswers(eq(12345L), anyString(), anyString(), eq(1), anyLong()))
                 .thenReturn(new StackoverflowClient.StackoverflowAnswersResponse(List.of(
                         new StackoverflowClient.AnswerItem(
                                 1L,
@@ -86,7 +80,7 @@ class StackoverflowLinkHandlerTest {
                                 "  " + "x".repeat(210) + "  ",
                                 "fallback"))));
 
-        when(stackoverflowClient.getComments(eq(12345L), anyString(), anyString(), anyString(), anyString()))
+        when(stackoverflowClient.getComments(eq(12345L), anyString(), anyString(), eq(1), anyLong()))
                 .thenReturn(new StackoverflowClient.StackoverflowCommentsResponse(
                         List.of(new StackoverflowClient.CommentItem(
                                 10L,
@@ -108,27 +102,41 @@ class StackoverflowLinkHandlerTest {
         assertThat(events.get(1).preview()).doesNotStartWith(" ");
         assertThat(events.get(1).preview()).doesNotEndWith(" ");
 
-        verify(stackoverflowClient).getQuestion(eq(12345L), eq("stackoverflow"), eq("k"), eq("t"), anyString());
-        verify(stackoverflowClient).getAnswers(eq(12345L), eq("stackoverflow"), eq("k"), eq("t"), anyString());
-        verify(stackoverflowClient).getComments(eq(12345L), eq("stackoverflow"), eq("k"), eq("t"), anyString());
+        verify(stackoverflowClient).getQuestion(eq(12345L), eq("stackoverflow"), anyString());
+        verify(stackoverflowClient).getAnswers(eq(12345L), eq("stackoverflow"), anyString(), eq(1), anyLong());
+        verify(stackoverflowClient).getComments(eq(12345L), eq("stackoverflow"), anyString(), eq(1), anyLong());
     }
 
     @Test
     @DisplayName("check(): sinceExclusive==null -> не падает и использует EPOCH")
     void check_sinceNull_doesNotThrow() {
-        StackoverflowLinkHandler handler = new StackoverflowLinkHandler(stackoverflowClient, properties);
-        when(properties.getKey()).thenReturn("k");
-        when(properties.getAccessToken()).thenReturn("t");
+        StackoverflowLinkHandler handler = new StackoverflowLinkHandler(stackoverflowClient);
 
-        when(stackoverflowClient.getQuestion(anyLong(), anyString(), anyString(), anyString(), anyString()))
+        when(stackoverflowClient.getQuestion(anyLong(), anyString(), anyString()))
                 .thenReturn(new StackoverflowClient.StackoverflowQuestionsResponse(List.of()));
-        when(stackoverflowClient.getAnswers(anyLong(), anyString(), anyString(), anyString(), anyString()))
+        when(stackoverflowClient.getAnswers(anyLong(), anyString(), anyString(), eq(1), anyLong()))
                 .thenReturn(new StackoverflowClient.StackoverflowAnswersResponse(List.of()));
-        when(stackoverflowClient.getComments(anyLong(), anyString(), anyString(), anyString(), anyString()))
+        when(stackoverflowClient.getComments(anyLong(), anyString(), anyString(), eq(1), anyLong()))
                 .thenReturn(new StackoverflowClient.StackoverflowCommentsResponse(List.of()));
 
         List<LinkEvent> events = handler.check("https://stackoverflow.com/questions/12345", null);
 
         assertThat(events).isEmpty();
+    }
+
+    @Test
+    void loadsAdditionalAnswerPages() {
+        var client = mock(ResilientStackoverflowClient.class);
+        var handler = new StackoverflowLinkHandler(client);
+        var item = new StackoverflowClient.AnswerItem(71L, Instant.ofEpochSecond(2), null, "body", null);
+        when(client.getAnswers(123L, "stackoverflow", "withbody", 1, 0L))
+                .thenReturn(new StackoverflowClient.StackoverflowAnswersResponse(List.of(), true));
+        when(client.getAnswers(123L, "stackoverflow", "withbody", 2, 0L))
+                .thenReturn(new StackoverflowClient.StackoverflowAnswersResponse(List.of(item)));
+        when(client.getComments(123L, "stackoverflow", "withbody", 1, 0L))
+                .thenReturn(new StackoverflowClient.StackoverflowCommentsResponse(List.of()));
+        assertThat(handler.check("https://stackoverflow.com/questions/123", Instant.EPOCH))
+                .extracting(LinkEvent::eventId)
+                .containsExactly("stackoverflow:answer:71");
     }
 }
