@@ -1,0 +1,8 @@
+<component name="ProjectRunConfigurationManager">
+  <configuration default="false" name="Link Tracker All" type="CompoundRunConfigurationType">
+    <toRun name="Link Tracker Scrapper" type="SpringBootApplicationConfigurationType" />
+    <toRun name="Link Tracker AI Agent" type="SpringBootApplicationConfigurationType" />
+    <toRun name="Link Tracker Bot" type="SpringBootApplicationConfigurationType" />
+    <method v="2" />
+  </configuration>
+</component>

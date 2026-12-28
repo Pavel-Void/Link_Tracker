@@ -1,0 +1,9 @@
+<component name="ProjectRunConfigurationManager">
+  <configuration default="false" name="Link Tracker AI Agent" type="SpringBootApplicationConfigurationType" factoryName="Spring Boot">
+    <module name="ai-agent" />
+    <option name="SPRING_BOOT_MAIN_CLASS" value="io.github.pavelvoid.linktracker.ai.AiAgentApplication" />
+    <method v="2">
+      <option name="Make" enabled="true" />
+    </method>
+  </configuration>
+</component>

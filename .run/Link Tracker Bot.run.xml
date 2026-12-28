@@ -1,0 +1,12 @@
+<component name="ProjectRunConfigurationManager">
+  <configuration default="false" name="Link Tracker Bot" type="SpringBootApplicationConfigurationType" factoryName="Spring Boot">
+    <module name="bot" />
+    <option name="SPRING_BOOT_MAIN_CLASS" value="io.github.pavelvoid.linktracker.bot.BotApplication" />
+    <option name="envFilePaths">
+      <option value="$PROJECT_DIR$/bot/.env" />
+    </option>
+    <method v="2">
+      <option name="Make" enabled="true" />
+    </method>
+  </configuration>
+</component>
