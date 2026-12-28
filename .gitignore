@@ -52,3 +52,7 @@ build/
 
 ### Mac OS ###
 .DS_Store
+
+# Graphify's generated, local project index
+/graphify-out/
+/.codex/hooks.json
