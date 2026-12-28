@@ -2,10 +2,17 @@
 
 [![CI](https://github.com/Pavel-Void/Link_Tracker/actions/workflows/ci.yml/badge.svg)](https://github.com/Pavel-Void/Link_Tracker/actions/workflows/ci.yml)
 
-LinkTracker — система из трёх сервисов:
-- **bot** (порт `8080`) — Telegram-бот, принимает команды пользователя и показывает уведомления.
-- **scrapper** (порт `8081`) — хранит подписки на ссылки, периодически проверяет обновления и отправляет их в Kafka.
-- **ai-agent** (порт `8082`) — интеллектуальный посредник, который фильтрует, группирует и суммаризирует обновления перед отправкой в бот.
+LinkTracker — Telegram-бот для отслеживания обновлений на GitHub и Stack Overflow. Пользователь добавляет ссылку, а бот присылает уведомление, когда появляются новые события.
+
+- На GitHub отслеживаются новые issues и pull requests публичных репозиториев.
+- На Stack Overflow отслеживаются новые ответы и комментарии к вопросу.
+- Подписками можно управлять командами `/track`, `/untrack` и `/list`. Справка доступна по `/help`.
+- Ссылки проверяются примерно раз в минуту. При ошибках проверки интервал повтора увеличивается.
+- Приватные GitHub-репозитории не поддерживаются.
+
+## Скриншоты
+
+"Будут добавлены позже"
 
 ## Архитектура
 
@@ -28,109 +35,90 @@ LinkTracker — система из трёх сервисов:
 - Liquibase
 - Maven (минимум `3.9.12`)
 
-## Требования
+## Быстрый запуск
 
-- JDK 25
-- Maven 3.9.12+
-- Docker + Docker Compose
-- Доступ к Telegram API (при необходимости через VPN/прокси)
-- Токен Hugging Face API (для работы суммаризации)
+Для локального запуска понадобятся JDK 25, Docker с Docker Compose, IntelliJ IDEA с поддержкой Spring Boot и доступ к Telegram API. Maven Wrapper входит в репозиторий. Токен Hugging Face нужен только для включения внешней суммаризации.
 
----
+### 1. Подготовить переменные окружения
 
-## Переменные окружения
+Создай в корне проекта файл `.env` с паролем для локальной базы:
 
-### `bot`
+```dotenv
+POSTGRES_PASSWORD=замени_на_свой_пароль
+```
 
-Обязательные .env:
+Создай `scrapper/.env`. Значение `DB_PASSWORD` должно совпадать с `POSTGRES_PASSWORD`:
 
-- `TELEGRAM_BOT_TOKEN` — токен Telegram-бота
-- `APP_SCRAPPER_BASE_URL` — URL scrapper, например `http://localhost:8081`
+```dotenv
+DB_PASSWORD=замени_на_свой_пароль
+APP_SERVICE_TOKEN=замени_на_общий_секрет
+APP_BOT_BASE_URL=http://localhost:8080
+```
 
-Опциональные (с дефолтами из конфига):
+Создай `bot/.env`. Укажи тот же `APP_SERVICE_TOKEN` и токен бота, полученный у [BotFather](https://t.me/BotFather):
 
-- `APP_NOTIFICATIONS_TRANSPORT` (`kafka`/`http`, по умолчанию `kafka`)
-- `APP_KAFKA_TOPIC` (по умолчанию `link.processed-updates`)
-- `APP_KAFKA_DLQ_TOPIC` (по умолчанию `link-updates-dlq`)
-- `APP_KAFKA_GROUP_ID` (по умолчанию `bot-notifications`)
-- `APP_KAFKA_MAX_ATTEMPTS` (по умолчанию `3`)
-- `APP_KAFKA_RETRY_BACKOFF_MS` (по умолчанию `1000`)
-- `APP_KAFKA_SERIALIZATION_FORMAT` (`json`/`avro`, по умолчанию `json`)
-- `APP_KAFKA_SCHEMA_REGISTRY_URL` (по умолчанию `http://localhost:8086`)
-- `KAFKA_BOOTSTRAP_SERVERS` (по умолчанию `localhost:9094,localhost:9095,localhost:9096`)
+```dotenv
+TELEGRAM_BOT_TOKEN=токен_telegram_бота
+APP_SERVICE_TOKEN=замени_на_общий_секрет
+APP_SCRAPPER_BASE_URL=http://localhost:8081
+```
 
-### `scrapper`
+Используй собственные случайные значения для пароля базы и общего секрета. Файлы `.env` содержат секреты и не должны попадать в репозиторий.
 
-Обязательные .env:
+### 2. Запустить инфраструктуру
 
-- `APP_BOT_BASE_URL` — URL bot, например `http://localhost:8080`
-- `GITHUB_TOKEN`
-- `STACKOVERFLOW_KEY`
-- `STACKOVERFLOW_ACCESS_KEY`
-
-Опциональные:
-
-- `APP_NOTIFICATIONS_TRANSPORT` (`kafka`/`http`, по умолчанию `kafka`)
-- `APP_KAFKA_TOPIC` (по умолчанию `link.raw-updates`)
-- `APP_KAFKA_SERIALIZATION_FORMAT` (`json`/`avro`, по умолчанию `json`)
-- `APP_KAFKA_SCHEMA_REGISTRY_URL` (по умолчанию `http://localhost:8086`)
-- `KAFKA_BOOTSTRAP_SERVERS` (по умолчанию `localhost:9094,localhost:9095,localhost:9096`)
-- `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`
-
-### `ai-agent`
-
-Обязательные .env:
-
-- `HF_API_TOKEN` — токен Hugging Face API.
-
-Опциональные:
-
-- `APP_KAFKA_RAW_TOPIC` (по умолчанию `link.raw-updates`)
-- `APP_KAFKA_PROCESSED_TOPIC` (по умолчанию `link.processed-updates`)
-- `KAFKA_BOOTSTRAP_SERVERS` (по умолчанию `localhost:9094,localhost:9095,localhost:9096`)
-
----
-
-## Быстрый запуск (локально)
-
-### 1) Поднять инфраструктуру
+Из корня проекта выполни:
 
 ```bash
 docker compose up -d postgres kafka-1 kafka-2 kafka-3 kafka-init kafka-ui valkey-master
 ```
 
-kafka-init создаёт топики idempotent-способом (--if-not-exists).
+Compose запускает PostgreSQL, Kafka и Valkey локально. `kafka-init` создаёт необходимые топики. Опубликованные порты привязаны к `127.0.0.1`.
 
-### 2) Прогнать миграции БД
+### 3. Запустить приложения
+
+Открой корневой Maven-проект в IntelliJ IDEA, выбери JDK 25 и дождись импорта. Выбери конфигурацию **Link Tracker All** и нажми **Run**. Она запускает Scrapper, AI-Agent и Bot. При старте Scrapper применяет миграции Liquibase.
+
+Проверь состояние сервисов по адресам:
+
+- Scrapper — `http://localhost:8081/health`
+- AI-Agent — `http://localhost:8082/actuator/health`
+- Bot — `http://localhost:8011/health`
+
+Открой своего бота в Telegram, отправь `/start`, затем добавь ссылку командой `/track`. После добавления создай issue или pull request в публичном репозитории и дождись уведомления. Команда `/list` показывает подписки.
+
+### Дополнительные настройки
+
+- `GITHUB_PUBLIC_TOKEN` в `scrapper/.env` повышает квоту GitHub API. При использовании токена Scrapper проверяет публичность репозитория перед загрузкой содержимого.
+- `STACKOVERFLOW_KEY` или `APP_STACKOVERFLOW_KEY` в `scrapper/.env` повышает квоту Stack Exchange API.
+- AI-Agent по умолчанию использует `stub` и передаёт исходный текст. Для внешней суммаризации укажи переменные окружения `AI_SUMMARIZATION_PROVIDER=huggingface`, `HF_API_TOKEN` и `AI_SUMMARIZATION_ALLOWED_URLS` в конфигурации запуска AI-Agent. Последняя переменная содержит разрешённые публичные URL через запятую.
+- Инфраструктурная конфигурация Compose предназначена для локальной разработки. При развёртывании на сервере настрой секреты, аутентификацию и шифрование Kafka и Valkey.
+
+## Проверка проекта
+
+Для запуска сборки и тестов с Testcontainers потребуется работающий Docker:
 
 ```bash
-docker compose --profile migrate up --abort-on-container-exit liquibase
+./mvnw -s .mvn/settings.xml -P ci verify
 ```
 
-### 3) Запустить сервисы через IDE или терминал
-
-```bash
-mvn -pl bot spring-boot:run
-mvn -pl scrapper spring-boot:run
-mvn -pl ai-agent spring-boot:run
-```
+В Windows вместо `./mvnw` используй `mvnw.cmd`. GitHub Actions также запускает сборку, проверки качества и тесты.
 
 ## AI-Agent: Интеллектуальная обработка
 
 Сервис `ai-agent` выступает промежуточным звеном в обработке уведомлений, обеспечивая:
 
 1. **Фильтрация (Filtering)**:
-   - Игнорирование коротких сообщений (менее 20 символов).
+   - Игнорирование коротких сообщений (менее 5 символов по умолчанию).
    - Удаление обновлений, содержащих стоп-слова (spam, ads, promo).
    - Исключение обновлений от системных аккаунтов.
 2. **Суммаризация (Summarization)**:
-   - Если текст обновления превышает 300 символов, используется модель `facebook/bart-large-cnn` для создания краткой выжимки через Hugging Face Inference API.
+   - По умолчанию сервис передаёт исходный текст. При выборе Hugging Face внешняя модель получает только обновления длиннее 300 символов для явно разрешённых ссылок.
 3. **Приоритизация (Prioritization)**:
    - Анализ текста на наличие критических ключевых слов (urgent, critical, security).
    - Назначение приоритета: `HIGH`, `MEDIUM` или `LOW`.
-4. **Группировка (Grouping)**:
-   - Буферизация обновлений в течение 30 секунд.
-   - Объединение нескольких уведомлений для одного пользователя в одно компактное сообщение со списком изменений.
+4. **Публикация**:
+   - Каждое обновление публикуется отдельно. Запись во входном топике подтверждается после подтверждения публикации в выходном топике.
 
 ## Kafka и уведомления
 
@@ -146,11 +134,13 @@ mvn -pl ai-agent spring-boot:run
 
 * json (по умолчанию): совместим с HTTP DTO LinkUpdate
 
-* avro: через Schema Registry, схема:
+* avro: binary Avro goes directly from scrapper to Kafka (bypassing ai-agent); Schema Registry is required. Schemas:
 
 * scrapper/src/main/resources/avro/link-update.avsc
 
 * bot/src/main/resources/avro/link-update.avsc
+
+Scrapper использует один Valkey cache для ответов списка подписок (`APP_CACHE_ENABLED`, `APP_CACHE_TTL_MS`); локально Compose поднимает один Valkey master.
 
 ## Почему выбраны такие настройки Kafka
 
@@ -187,15 +177,3 @@ mvn -pl ai-agent spring-boot:run
 - меньше сетевых round-trip.
 - выше throughput при burst-нагрузке.
 - Цена: небольшая дополнительная задержка (до linger.ms) ради лучшей утилизации брокеров и сети.
-
-## Бот умеет:
-
-- Отслеживать изменения на веб-страницах через определённый промежуток времени.
-- Уведомлять пользователя о найденных изменениях на отслеживаемых сайтах через API.
-- Позволяет пользователю управлять своими отслеживаемыми ссылками.
-- Предоставляет удобный интерфейс для взаимодействия с ботом(в виде списка команд).
-- Показывает список команд при вводе команды /help.
-- Показывает список отслеживаемых ссылок при вводе команды /list.
-- Позволяет пользователю добавлять новые ссылки для отслеживания через команду /track.
-- Позволяет пользователю удалять отслеживаемые ссылки через команду /untrack.
-
